@@ -1,0 +1,65 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "misheel": {
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "profile": {
+            ".validate": "newData.hasChildren(['name', 'role'])"
+          }
+        }
+      },
+      "classes": {
+        "$teacherUid": {
+          "info": {
+            ".read": "auth != null && auth.uid === $teacherUid",
+            ".write": "auth != null && auth.uid === $teacherUid"
+          },
+          "members": {
+            ".read": "auth != null && auth.uid === $teacherUid",
+            "$memberId": {
+              ".write": "auth != null",
+              ".validate": "newData.hasChildren(['childName']) && newData.child('childName').isString() && newData.child('childName').val().length <= 16"
+            }
+          },
+          "sessions": {
+            ".read": "auth != null && auth.uid === $teacherUid",
+            "$sessionId": {
+              ".write": "auth != null",
+              ".validate": "newData.hasChildren(['childName', 'game']) && newData.child('childName').isString() && newData.child('childName').val().length <= 16"
+            }
+          },
+          "assignments": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.uid === $teacherUid"
+          },
+          "questions": {
+            ".read": "auth != null && auth.uid === $teacherUid",
+            ".write": "auth != null && auth.uid === $teacherUid"
+          },
+          "invites": {
+            ".read": "auth != null && auth.uid === $teacherUid",
+            ".write": "auth != null && auth.uid === $teacherUid"
+          },
+          "drawings": {
+            ".read": "auth != null",
+            "$drawingId": {
+              ".write": "auth != null",
+              ".validate": "newData.hasChildren(['childName', 'image']) && newData.child('childName').isString() && newData.child('childName').val().length <= 16"
+            }
+          }
+        }
+      },
+      "joinCodes": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null",
+          ".validate": "newData.hasChildren(['childName', 'teacherUid']) && newData.child('childName').isString() && newData.child('childName').val().length <= 16 && newData.child('teacherUid').isString()"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,842 @@
+/* ---------- Нүүр: бүлгүүд, карт ---------- */
+
+.hub-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: var(--ink-soft);
+}
+
+.game-grid.compact {
+  grid-template-columns: repeat(auto-fill, minmax(258px, 1fr));
+  gap: 14px;
+}
+
+.game-card.compact {
+  padding: 14px;
+  border-width: 3px;
+  border-radius: 24px;
+  gap: 12px;
+}
+
+.game-card.compact .game-thumb {
+  width: 62px;
+  border-radius: 18px;
+}
+
+.game-card.compact .game-title {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.game-card.compact .game-meta {
+  font-size: 0.8rem;
+}
+
+.game-card.compact .play-pill {
+  display: none;
+}
+
+.thumb-emoji {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 1.9rem;
+  background: #fffdf7;
+}
+
+.hero-art.small {
+  width: clamp(104px, 16vw, 160px);
+}
+
+.hero-chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.hero-chips .star-chip {
+  margin-top: 0;
+}
+
+.profile-chip {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--line);
+  font-weight: 800;
+  box-shadow: 0 8px 16px rgba(74, 60, 45, 0.07);
+}
+
+/* ---------- Профайл цонх ---------- */
+
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(58, 53, 70, 0.45);
+}
+
+.sheet-card {
+  width: min(420px, 100%);
+  padding: 24px;
+  border-radius: 28px;
+  background: #fffdf7;
+  box-shadow: 0 24px 60px rgba(40, 34, 50, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.sheet-card .lede {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.name-input {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 3px solid var(--line);
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+}
+
+.name-input:focus {
+  outline: 3px solid #ffd166;
+  outline-offset: 1px;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+/* ---------- Тоглоомын хүрээ ---------- */
+
+.topbar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 0.98rem;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+#dots {
+  justify-content: center;
+  margin-top: -6px;
+}
+
+.prompt-copy {
+  min-width: 0;
+}
+
+.round-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* ---------- Emoji урлаг ---------- */
+
+.em {
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+  font-size: calc(clamp(1.5rem, 4.6vw, 2.2rem) * var(--em, 1));
+}
+
+.choice-img .em {
+  font-size: calc(clamp(1.9rem, 5vw, 2.6rem) * var(--em, 1));
+}
+
+.scene .em {
+  font-size: calc(clamp(2rem, 7vw, 3.4rem) * var(--em, 1));
+}
+
+.html-scene {
+  width: min(620px, 100%);
+  aspect-ratio: auto;
+  padding: 20px;
+}
+
+/* ---------- Хайж олох ---------- */
+
+.search-scene {
+  position: relative;
+  width: min(560px, 100%);
+  aspect-ratio: 4 / 3;
+  border-radius: 34px;
+  overflow: hidden;
+  background: linear-gradient(#cfeeff 0 52%, #c8ecb4 52% 100%);
+  border: 6px solid #fff;
+  box-shadow: var(--shadow);
+}
+
+.search-scene .prop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  line-height: 1;
+}
+
+.search-scene .tree {
+  left: 18%;
+  top: 34%;
+  font-size: clamp(88px, 18vw, 150px);
+  z-index: 3;
+}
+
+.search-scene .rock {
+  left: 72%;
+  top: 68%;
+  font-size: clamp(50px, 10vw, 82px);
+  z-index: 1;
+}
+
+.search-scene .bush {
+  left: 40%;
+  top: 82%;
+  font-size: clamp(44px, 9vw, 70px);
+  z-index: 1;
+}
+
+.find {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 6px;
+  font-size: clamp(26px, 5.5vw, 42px);
+  line-height: 1;
+  border-radius: 50%;
+  z-index: 2;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.find:active {
+  transform: translate(-50%, -50%) scale(0.9);
+}
+
+.find.found {
+  background: #fff6cf;
+  box-shadow: 0 0 0 6px #ffe08a;
+  z-index: 4;
+}
+
+/* ---------- Гар чийдэн ---------- */
+
+.torch {
+  position: relative;
+  width: min(460px, 86vw);
+  aspect-ratio: 1;
+  border-radius: 30px;
+  overflow: hidden;
+  background: #1b2237;
+  border: 6px solid #fff;
+  box-shadow: var(--shadow);
+  touch-action: none;
+}
+
+.torch-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 8px;
+}
+
+.torch-cell {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #fffdf7;
+  font-size: clamp(1.5rem, 4.6vw, 2.2rem);
+  line-height: 1;
+}
+
+.torch-cell.found {
+  background: #ffe9a8;
+  box-shadow: inset 0 0 0 4px #ffce5c;
+}
+
+.torch-dark {
+  position: absolute;
+  inset: 0;
+  background: #111827;
+  -webkit-mask-image: radial-gradient(circle 96px at var(--x, 50%) var(--y, 50%), transparent 0 52%, #000 78%);
+  mask-image: radial-gradient(circle 96px at var(--x, 50%) var(--y, 50%), transparent 0 52%, #000 78%);
+  pointer-events: none;
+}
+
+/* ---------- Ялгаа ---------- */
+
+.diff-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  width: min(720px, 100%);
+}
+
+.diff-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.diff-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #fffdf7;
+  font-size: clamp(1.5rem, 4.4vw, 2.3rem);
+  line-height: 1;
+}
+
+.diff-cell.found {
+  background: #eafbf1;
+  box-shadow: inset 0 0 0 3px #74c69d;
+}
+
+/* ---------- Ферм ---------- */
+
+.farm {
+  width: min(620px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.pen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.animal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 8px;
+  border-radius: 24px;
+  background: #fff;
+  border: 4px solid #fff;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.animal.selected {
+  border-color: #ffd166;
+  background: #fffbea;
+  transform: translateY(-3px);
+}
+
+.animal.fed {
+  background: #f1fbf5;
+  border-color: var(--mint);
+}
+
+.animal-emoji {
+  font-size: clamp(2.3rem, 7vw, 3.3rem);
+  line-height: 1;
+}
+
+.animal-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.heart {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: 0.2s ease;
+}
+
+.animal.fed .heart {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.food-tray,
+.num-pad {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.food {
+  width: 74px;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  border-radius: 22px;
+  background: #fff;
+  border: 4px solid #fff;
+  box-shadow: var(--shadow);
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.food.used {
+  opacity: 0.3;
+}
+
+.num-btn {
+  width: 74px;
+  height: 74px;
+  border-radius: 22px;
+  background: #fff;
+  border: 4px solid #fff;
+  box-shadow: var(--shadow);
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+/* ---------- Гэр ---------- */
+
+.ger-stage {
+  width: min(420px, 86vw);
+  padding: 8px;
+  border-radius: 30px;
+  background: #f3fbf6;
+  border: 5px solid #fff;
+  box-shadow: var(--shadow);
+}
+
+.ger-stage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ger-part {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.ger-part.on {
+  opacity: 1;
+}
+
+.ger-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.part-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 3px solid var(--line);
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.part-btn.used {
+  opacity: 0.35;
+}
+
+.part-emoji {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+/* ---------- Дуу ---------- */
+
+.sound-orb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(2.6rem, 8vw, 4rem);
+  line-height: 1;
+  animation: floaty 4s ease-in-out infinite;
+}
+
+.sound-orb span {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  animation: none;
+}
+
+/* ---------- Хос олох ---------- */
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: min(520px, 100%);
+}
+
+.mem-card {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #fffdf2;
+  border: 4px solid #fff;
+  box-shadow: var(--shadow);
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  line-height: 1;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.mem-card:active {
+  transform: scale(0.96);
+}
+
+.mem-back,
+.mem-front {
+  display: none;
+  line-height: 1;
+}
+
+.mem-card .mem-back {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: linear-gradient(140deg, #ffd9cf, #ffe9c9);
+  color: #b08b7b;
+  font-weight: 900;
+}
+
+.mem-card.open .mem-back,
+.mem-card.matched .mem-back {
+  display: none;
+}
+
+.mem-card.open .mem-front,
+.mem-card.matched .mem-front {
+  display: grid;
+  place-items: center;
+}
+
+.mem-card.matched {
+  background: #eafbf1;
+  border-color: var(--mint);
+}
+
+/* ---------- Хэв маяг ---------- */
+
+.pattern-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2vw, 14px);
+}
+
+.pattern-item {
+  font-size: clamp(1.9rem, 6vw, 2.9rem);
+  line-height: 1;
+}
+
+.pattern-item.mystery {
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 16px;
+  border: 3px dashed #cbbfae;
+  color: #b3a795;
+  font-size: clamp(1.2rem, 4vw, 1.8rem);
+  font-weight: 900;
+}
+
+/* ---------- Хэлбэр ---------- */
+
+.shape-board {
+  width: min(620px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.holes,
+.pieces {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hole,
+.shape-piece {
+  width: clamp(68px, 16vw, 92px);
+  height: clamp(68px, 16vw, 92px);
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.shape-piece {
+  cursor: grab;
+  touch-action: none;
+  position: relative;
+}
+
+.shape-piece.dragging {
+  z-index: 6;
+  cursor: grabbing;
+}
+
+.shape-piece.selected {
+  box-shadow: 0 0 0 4px #ffd166, var(--shadow);
+}
+
+.shape-piece.done {
+  pointer-events: none;
+}
+
+.shape,
+.hole-shape {
+  display: block;
+  width: 60%;
+  height: 60%;
+}
+
+.shape-circle {
+  border-radius: 50%;
+  background: #ff8a7a;
+}
+
+.shape-square {
+  border-radius: 10px;
+  background: #74c69d;
+}
+
+.shape-triangle {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: #ffd166;
+}
+
+.shape-star {
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  background: #7eb8f7;
+}
+
+.hole .hole-shape {
+  background: #cbbfae;
+  opacity: 0.55;
+}
+
+.hole.filled {
+  background: #eafbf1;
+}
+
+/* ---------- Будалт ---------- */
+
+.coloring {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.coloring svg {
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: 30px;
+  border: 6px solid #fff;
+  box-shadow: var(--shadow);
+}
+
+.paint {
+  cursor: pointer;
+  transition: fill 0.18s ease;
+}
+
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.swatch {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.swatch.active {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+/* ---------- Дүр зураг, үлгэр ---------- */
+
+.builder-scene {
+  position: relative;
+  width: min(560px, 100%);
+  aspect-ratio: 4 / 3;
+  border-radius: 30px;
+  overflow: hidden;
+  border: 6px solid #fff;
+  box-shadow: var(--shadow);
+  cursor: crosshair;
+}
+
+.place-forest {
+  background: linear-gradient(#d6f2ff 0 40%, #bfe9b0 40% 100%);
+}
+
+.place-sea {
+  background: linear-gradient(#d6f2ff 0 35%, #a8dcf5 35% 100%);
+}
+
+.place-steppe {
+  background: linear-gradient(#d6f2ff 0 40%, #ffe8b8 40% 100%);
+}
+
+.builder-scene .placed {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1;
+}
+
+.builder-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sticker-btn {
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #fff;
+  border: 3px solid var(--line);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.sticker-btn.active {
+  border-color: #ffd166;
+  background: #fffbea;
+  transform: translateY(-2px);
+}
+
+.place-pick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.story-card {
+  width: min(620px, 100%);
+  padding: 22px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.story-art {
+  font-size: clamp(2.4rem, 8vw, 3.4rem);
+  line-height: 1;
+}
+
+.story-text {
+  margin: 0;
+  font-size: clamp(1rem, 2.2vw, 1.14rem);
+  line-height: 1.65;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .diff-wrap {
+    grid-template-columns: 1fr;
+  }
+
+  .diff-cell {
+    font-size: clamp(1.4rem, 7vw, 2rem);
+  }
+
+  .game-grid.compact {
+    grid-template-columns: 1fr;
+  }
+
+  .memory-grid {
+    width: min(420px, 100%);
+  }
+
+  .part-btn {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+}
