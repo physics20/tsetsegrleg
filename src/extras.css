@@ -623,6 +623,112 @@
   font-weight: 800;
 }
 
+/* ---------- Алдсан хэсгүүдийн статистик ---------- */
+
+.missed-panel {
+  width: min(720px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.missed-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.missed-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.missed-heading > span,
+.missed-card-head > span {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #fff1e6;
+  color: #a34a1f;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.missed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.missed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 14px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.missed-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.missed-card-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.missed-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.missed-item {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.missed-round {
+  flex: 0 0 auto;
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.missed-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.missed-count {
+  flex: 0 0 auto;
+  color: #a34a1f;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.missed-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 @media (max-width: 520px) {
   .stat-card strong {
     font-size: 1.3rem;

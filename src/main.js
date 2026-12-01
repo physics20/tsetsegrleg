@@ -39,6 +39,7 @@ import { cloudAssets, hydrateExercise } from './exercise-assets.js';
 import { exerciseGameId, exerciseToGame, publishedExercises } from './exercises.js';
 import { startExercise } from './exercise-games.js';
 import { createAppMenu } from './menu.js';
+import { missedSummary } from './result-stats.js';
 
 const app = document.querySelector('#app');
 
@@ -1319,6 +1320,47 @@ function openTeacherPanelAt(tab, from = 'home') {
   });
 }
 
+function missedPanelHTML(list) {
+  const summary = missedSummary(list);
+  if (!summary.length) return '';
+  const total = summary.reduce((sum, game) => sum + game.mistakes, 0);
+
+  return `
+    <section class="missed-panel" aria-label="Алдсан хэсгүүд">
+      <div class="missed-heading">
+        <h3>🎯 Алдсан хэсгүүд</h3>
+        <span>${total} алдаа</span>
+      </div>
+      <div class="missed-list">
+        ${summary
+          .map(
+            (game) => `
+          <article class="missed-card">
+            <div class="missed-card-head">
+              <strong>${escapeHTML(game.title)}</strong>
+              <span>${game.mistakes} алдаа</span>
+            </div>
+            ${
+              game.items.length
+                ? `<ul class="missed-items">${game.items
+                    .map(
+                      (item) => `
+                  <li class="missed-item">
+                    <span class="missed-round">${item.round ? `${item.round}-р үе` : 'Хэсэг'}</span>
+                    <span class="missed-label">${escapeHTML(item.label || 'Тодорхойгүй хэсэг')}</span>
+                    ${item.count > 1 ? `<span class="missed-count">${item.count} удаа</span>` : ''}
+                  </li>`,
+                    )
+                    .join('')}</ul>`
+                : '<p class="missed-note">Энэ дүнд үений дэлгэрэнгүй мэдээлэл хадгалагдаагүй. Дараагийн тоглолтоос харагдана.</p>'
+            }
+          </article>`,
+          )
+          .join('')}
+      </div>
+    </section>`;
+}
+
 function renderDashboard() {
   stopSpeech();
   view = 'dashboard';
@@ -1515,6 +1557,8 @@ function renderChildResults(id) {
           : `<p class="empty-line">Энэ хүүхдийн дүн одоогоор байхгүй. Тоглоом тоглоод эргэж ирээрэй.</p>`
       }
 
+      ${missedPanelHTML(list)}
+
       ${
         list.length
           ? `<div class="recent">
@@ -1626,6 +1670,8 @@ function renderClassChild(name) {
           : `<p class="empty-line">Энэ хүүхдийн дүн одоогоор байхгүй. Эцэг эхийн төхөөрөмжөөс ирсэн дүн үүлэн холболт нээгдмэгц энд харагдана.</p>`
       }
 
+      ${missedPanelHTML(entries)}
+
       ${
         entries.length
           ? `<div class="recent">
@@ -1676,7 +1722,18 @@ function openGame(id) {
   syncAppMenu(false);
   setWorld(WORLDS[id] || 'sky');
   // Тоглолт бүр 2 амьтай: 2 удаа алдвал тоглоом дуусна.
-  run = { id, stars: 0, correct: 0, total: 0, lives: 2, mistakes: 0, totalTasks: 0, failed: false };
+  run = {
+    id,
+    stars: 0,
+    correct: 0,
+    total: 0,
+    lives: 2,
+    mistakes: 0,
+    totalTasks: 0,
+    currentTask: 0,
+    missed: [],
+    failed: false,
+  };
 
   app.innerHTML = `
     <div class="screen play" data-world="${WORLDS[id] || 'sky'}">
@@ -1734,7 +1791,10 @@ function openGame(id) {
     },
     progress(done, total) {
       if (run !== myRun || run.failed) return;
-      if (total) run.totalTasks = Math.max(run.totalTasks || 0, total);
+      if (total) {
+        run.totalTasks = Math.max(run.totalTasks || 0, total);
+        run.currentTask = Math.max(0, Math.min(Number(total), Number(done) + 1));
+      }
       const dots = document.querySelector('#dots');
       if (!dots) return;
       if (!total) {
@@ -1749,9 +1809,18 @@ function openGame(id) {
       ).join('');
     },
     // Хүүхэд алдвал нэг амь хасагдана. Амь дуусвал тоглоом тэр дор нь дуусна.
-    miss() {
+    miss(meta = {}) {
       if (run !== myRun || run.failed) return;
       run.mistakes += 1;
+      const promptEl = api.root.querySelector('.prompt');
+      const label = String(meta?.label || promptEl?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
+      const round = Math.max(0, Math.floor(Number(meta?.round) || run.currentTask || 0));
+      const seen = run.missed.find((item) => item.round === round && item.label === label);
+      if (seen) seen.count += 1;
+      else if (run.missed.length < 40) run.missed.push({ round, label, count: 1 });
       run.lives = Math.max(0, run.lives - 1);
       paintLives();
       const chip = app.querySelector('#livesChip');
@@ -1823,6 +1892,8 @@ function renderFinish() {
     stars: run.stars,
     correct: run.correct,
     total: run.total,
+    mistakes: run.mistakes,
+    missed: run.missed,
     at: new Date().toISOString(),
   };
   results.unshift(entry);
@@ -1838,6 +1909,8 @@ function renderFinish() {
     stars: run.stars,
     correct: run.correct,
     total: run.total,
+    mistakes: run.mistakes,
+    missed: run.missed,
   });
 
   // Линкээр бүртгүүлсэн бол дүнгээ багшийн ангид хүргэнэ (боломжтой бол).
@@ -1852,6 +1925,8 @@ function renderFinish() {
       stars: run.stars,
       correct: run.correct,
       total: run.total,
+      mistakes: run.mistakes,
+      missed: run.missed,
       at: entry.at,
     });
   }

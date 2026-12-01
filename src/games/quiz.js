@@ -159,7 +159,7 @@ export function startQuiz(api, { rounds }) {
   }
 
   function nudge(el, text) {
-    api.miss?.();
+    api.miss?.({ round: index + 1, label: rounds[index]?.prompt });
     sfx('nope');
     el.classList.add('shake');
     setTimeout(() => el.classList.remove('shake'), 520);

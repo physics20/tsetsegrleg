@@ -43,8 +43,30 @@ function sessionPath(uid) {
   return uid ? `misheel/users/${uid}/sessions` : `misheel/sessions/${deviceId()}`;
 }
 
+function cleanMissed(list) {
+  return (Array.isArray(list) ? list : [])
+    .slice(0, 40)
+    .map((item) => ({
+      round: Math.max(0, Math.floor(Number(item?.round) || 0)),
+      label: String(item?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      count: Math.max(1, Math.floor(Number(item?.count) || 1)),
+    }))
+    .filter((item) => item.round || item.label);
+}
+
 // Тоглоомын үр дүнг Realtime Database-д хадгална. Дүрэм хоригловол чимээгүй өнгөрнө.
-export async function saveSession({ uid, childId, childName, game, title, stars, correct, total }) {
+export async function saveSession({
+  uid,
+  childId,
+  childName,
+  game,
+  title,
+  stars,
+  correct,
+  total,
+  mistakes = 0,
+  missed = [],
+}) {
   if (!db) return false;
   try {
     await set(push(ref(db, sessionPath(uid))), {
@@ -57,6 +79,8 @@ export async function saveSession({ uid, childId, childName, game, title, stars,
       stars: Math.max(0, Math.min(3, Number(stars) || 0)),
       correct,
       total,
+      mistakes: Math.max(0, Math.floor(Number(mistakes) || 0)),
+      missed: cleanMissed(missed),
       at: new Date().toISOString(),
     });
     return true;
@@ -212,6 +236,8 @@ export async function saveClassSession(teacherUid, session) {
       stars: Number(session?.stars) || 0,
       correct: Number(session?.correct) || 0,
       total: Number(session?.total) || 0,
+      mistakes: Math.max(0, Math.floor(Number(session?.mistakes) || 0)),
+      missed: cleanMissed(session?.missed),
       at: String(session?.at ?? new Date().toISOString()),
     });
     return true;
@@ -237,6 +263,8 @@ export async function loadClassSessions(teacherUid) {
         stars: Number(item.stars) || 0,
         correct: Number(item.correct) || 0,
         total: Number(item.total) || 0,
+        mistakes: Math.max(0, Math.floor(Number(item.mistakes) || 0)),
+        missed: cleanMissed(item.missed),
         at: String(item.at ?? ''),
       }))
       .sort((a, b) => String(b.at).localeCompare(String(a.at)))
