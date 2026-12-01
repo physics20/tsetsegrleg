@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "bun scripts/validate-content.mjs && vite build",
+    "test": "bun test tests/ && bun scripts/validate-content.mjs",
+    "validate": "bun scripts/validate-content.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "tts:generate": "bun scripts/gen-tts.mjs"
+    "tts:generate": "bun scripts/gen-tts.mjs",
+    "guide:files": "bun scripts/guide-to-files.js",
+    "guide:pdf": "bun scripts/guide-to-pdf.js",
+    "guide:images": "bun scripts/guide-images.js",
+    "rtdb:verify": "bun scripts/rtdb-verify.js"
   },
   "dependencies": {
     "firebase": "^13.4.0",

@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Урилгын токен → багш. Эцэг эх уншихгүй, зөвхөн дүрэм шалгана.
+    match /invites/{token} {
+      allow read: if signedIn() && resource.data.teacherUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.className is string
+        && request.resource.data.className.size() <= 40;
+      allow update: if signedIn()
+        && resource.data.teacherUid == request.auth.uid
+        && request.resource.data.teacherUid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Гишүүнчлэлийн толь: токен нь тухайн багшийн урилга мөн эсэхийг шалгана.
+    match /members/{teacherUid}/parents/{parentUid} {
+      allow read: if signedIn() && (request.auth.uid == teacherUid || request.auth.uid == parentUid);
+      allow create: if signedIn()
+        && request.auth.uid == parentUid
+        && request.resource.data.token is string
+        && request.resource.data.joinedAt is int
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.token))
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.token)).data.teacherUid == teacherUid;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Зураг/дуу: багш өөрөө бичнэ, нэвтэрсэн хэрэглэгч уншина.
+    match /assets/{assetId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.ownerTeacherId == request.auth.uid
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 1100000;
+      allow delete: if signedIn() && resource.data.ownerTeacherId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

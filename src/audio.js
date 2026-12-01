@@ -20,6 +20,7 @@ export function toggleSound() {
     /* storage хаалттай */
   }
   if (!enabled) {
+    stopAnimal();
     try {
       window.speechSynthesis.cancel();
     } catch {
@@ -159,6 +160,7 @@ export function fallbackVoice(voices) {
 
 export function stopSpeech() {
   speakToken += 1;
+  stopAnimal();
   stopTts();
   try {
     window.speechSynthesis?.cancel();
@@ -294,9 +296,65 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', unlock, { once: true });
 }
 
-// Амьтны дууны ойролцоо синтез (бичлэг биш).
+// Амьтны дуу: эхлээд бодит бичлэг, тоглож чадахгүй бол доорх синтез.
+const ANIMAL_CLIPS = {
+  cow: '/audio/animals/cow.ogg',
+  cat: '/audio/animals/cat.ogg',
+  dog: '/audio/animals/dog.ogg',
+  bird: '/audio/animals/bird.mp3',
+};
+const clips = new Map();
+let clipNow = null;
+
+function clip(kind) {
+  const src = ANIMAL_CLIPS[kind];
+  if (!src || typeof Audio === 'undefined') return null;
+  let el = clips.get(kind);
+  if (!el) {
+    el = new Audio(src);
+    el.preload = 'auto';
+    el.volume = 0.9;
+    clips.set(kind, el);
+  }
+  return el;
+}
+
+Object.keys(ANIMAL_CLIPS).forEach((kind) => clip(kind));
+
+export function stopAnimal() {
+  if (!clipNow) return;
+  clipNow.pause();
+  clipNow = null;
+}
+
+function playClip(kind) {
+  const el = clip(kind);
+  if (!el) return false;
+  if (clipNow && clipNow !== el) clipNow.pause();
+  clipNow = el;
+  try {
+    el.currentTime = 0;
+  } catch {
+    /* мета ачаалагдаагүй */
+  }
+  const playing = el.play();
+  if (playing && typeof playing.catch === 'function') {
+    playing.catch(() => {
+      if (clipNow === el) clipNow = null;
+      synthAnimal(kind);
+    });
+  }
+  return true;
+}
+
 export function playAnimal(kind) {
   if (!enabled) return;
+  if (playClip(kind)) return;
+  synthAnimal(kind);
+}
+
+// Бичлэг ачаалагдахгүй (офлайн гэх мэт) үед хэрэглэх ойролцоо синтез.
+function synthAnimal(kind) {
   ensureCtx();
   if (!ctx) return;
   const t = ctx.currentTime;

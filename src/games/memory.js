@@ -1,11 +1,7 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
 import { pic } from '../illustrations.js';
-
-const LEVELS = [
-  ['🐰', '🐻', '🦊', '🐼'],
-  ['🐰', '🐻', '🦊', '🐼', '🐸', '🐥'],
-];
+import { MEMORY_LEVELS as LEVELS } from '../content/legacy.js';
 
 function shuffle(list) {
   const copy = [...list];
@@ -35,7 +31,7 @@ export function startMemory(api) {
       <div class="prompt-row">
         <div class="prompt-copy">
           <p class="round-tag">Ой тогтоолт</p>
-          <p class="prompt">${level === 0 ? 'Ижил хосыг ол.' : 'Одоо 6 хосыг ол.'}</p>
+          <p class="prompt">${level === 0 ? 'Ижил хосыг олж өгөөч.' : 'Одоо зургаан хосыг олж өгөөч.'}</p>
         </div>
         <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
       </div>
@@ -56,14 +52,14 @@ export function startMemory(api) {
     `);
 
     api.root.querySelector('[data-say]').addEventListener('click', () => {
-      speak(level === 0 ? 'Ижил хосыг ол.' : 'Одоо зургаан хосыг ол.');
+      speak(level === 0 ? 'Ижил хосыг олж өгөөч.' : 'Одоо зургаан хосыг олж өгөөч.');
     });
 
     api.root.querySelectorAll('[data-card]').forEach((btn) => {
       btn.addEventListener('click', () => flip(btn));
     });
 
-    speak(level === 0 ? 'Ижил хосыг ол.' : 'Одоо зургаан хосыг ол.');
+    speak(level === 0 ? 'Ижил хосыг олж өгөөч.' : 'Одоо зургаан хосыг олж өгөөч.');
   }
 
   function flip(btn) {
@@ -91,6 +87,7 @@ export function startMemory(api) {
       }
     } else {
       lock = true;
+      api.miss?.();
       sfx('nope');
       setTimeout(() => {
         a.btn.classList.remove('open');

@@ -2,7 +2,7 @@
 // Зураг байхгүй бол хуучин эможи хэвээр харагдана.
 
 // Зургийн кэшийг шинэчлэх хувилбар (зураг солигдоход нэмэгдэнэ).
-const VERSION = 3;
+const VERSION = 4;
 
 const FILES = {
   '🐰': 'rabbit',
@@ -81,6 +81,12 @@ const COLORS = {
 
 export function hasArt(emoji) {
   return Boolean(FILES[emoji]);
+}
+
+/** Зургийн зам (байхгүй бол null) — дэвсгэр зураг болгон харуулахад. */
+export function artSrc(emoji) {
+  const file = FILES[emoji];
+  return file ? `/img/art/${file}.jpg?v=${VERSION}` : null;
 }
 
 /**

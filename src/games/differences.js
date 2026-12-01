@@ -1,21 +1,7 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
-import { pic } from '../illustrations.js';
-
-const PUZZLES = [
-  {
-    left: ['🌞', '🌳', '🐦', '🌷', '🏠', '☁️', '🐝', '🌿', '🍎'],
-    right: ['🌙', '🌳', '🐦', '🌷', '⛺', '☁️', '🦋', '🌿', '🍎'],
-  },
-  {
-    left: ['🐰', '🍎', '🌳', '🐟', '🌊', '🪨', '🌷', '🐢', '☁️'],
-    right: ['🐻', '🍎', '🌳', '🐬', '🌊', '🪨', '🌻', '🐢', '☁️'],
-  },
-  {
-    left: ['🚗', '🌳', '🏠', '☀️', '🐶', '🌷', '🚲', '☁️', '🐱'],
-    right: ['🚌', '🌳', '🏠', '☀️', '🦊', '🌷', '🛴', '☁️', '🐱'],
-  },
-];
+import { artSrc, pic } from '../illustrations.js';
+import { DIFFERENCE_PUZZLES as PUZZLES } from '../content/legacy.js';
 
 export function startDifferences(api) {
   let index = 0;
@@ -30,14 +16,18 @@ export function startDifferences(api) {
 
     const cell = (side, i) => `
       <button class="diff-cell" type="button" data-side="${side}" data-i="${i}" aria-label="Зураг ${i + 1}">
-        ${pic(puzzle[side][i], { size: 1.6 })}
+        ${
+          artSrc(puzzle[side][i])
+            ? `<span class="diff-art" style="background-image:url('${artSrc(puzzle[side][i])}')" aria-hidden="true"></span>`
+            : pic(puzzle[side][i], { size: 1.6 })
+        }
       </button>`;
 
     api.content(`
       <div class="prompt-row">
         <div class="prompt-copy">
           <p class="round-tag">Анхаарал</p>
-          <p class="prompt">Хоёр зургийн 3 ялгааг ол.</p>
+          <p class="prompt">Хоёр зургийн 3 ялгааг олж өгөөч.</p>
         </div>
         <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
       </div>
@@ -57,7 +47,7 @@ export function startDifferences(api) {
     `);
 
     api.root.querySelector('[data-say]').addEventListener('click', () => {
-      speak('Хоёр зургийн 3 ялгааг ол.');
+      speak('Хоёр зургийн 3 ялгааг олж өгөөч.');
     });
 
     api.root.querySelectorAll('[data-side]').forEach((btn) => {
@@ -90,16 +80,17 @@ export function startDifferences(api) {
             }, 1400);
           }
         } else {
+          api.miss?.();
           sfx('nope');
           btn.classList.add('shake');
           setTimeout(() => btn.classList.remove('shake'), 500);
-          feedback('Энэ ижил байна. Өөр ялгаа хар.', 'bad');
-          speak('Энэ ижил байна. Өөр ялгаа хар.');
+          feedback('Энэ ижил байна. Өөр ялгаа хараарай.', 'bad');
+          speak('Энэ ижил байна. Өөр ялгаа хараарай.');
         }
       });
     });
 
-    speak('Хоёр зургийн 3 ялгааг ол.');
+    speak('Хоёр зургийн 3 ялгааг олж өгөөч.');
   }
 
   function feedback(text, kind) {

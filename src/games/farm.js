@@ -1,18 +1,7 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
 import { pic } from '../illustrations.js';
-
-const ANIMALS = [
-  { id: 'cow', emoji: '🐄', name: 'Үхэр', food: 'grass', foodName: 'өвс' },
-  { id: 'hen', emoji: '🐔', name: 'Тахиа', food: 'corn', foodName: 'үр тариа' },
-  { id: 'rabbit', emoji: '🐰', name: 'Туулай', food: 'carrot', foodName: 'лууван' },
-];
-
-const FOODS = [
-  { id: 'grass', emoji: '🌿', name: 'өвс' },
-  { id: 'corn', emoji: '🌽', name: 'үр тариа' },
-  { id: 'carrot', emoji: '🥕', name: 'лууван' },
-];
+import { FARM_ANIMALS as ANIMALS, FARM_FOODS as FOODS } from '../content/legacy.js';
 
 export function startFarm(api) {
   let selected = null;
@@ -26,7 +15,7 @@ export function startFarm(api) {
       <div class="prompt-row">
         <div class="prompt-copy">
           <p class="round-tag">Миний ферм</p>
-          <p class="prompt">${phase === 'feed' ? 'Амьтан бүрийг зөв хоолоор хооллоё.' : 'Хэдэн амьтан байна вэ?'}</p>
+          <p class="prompt">${phase === 'feed' ? 'Амьтан бүрийг зөв хоолоор нь хооллоё.' : 'Хэдэн амьтан байгааг хамтдаа тоолъё.'}</p>
         </div>
         <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
       </div>
@@ -57,7 +46,11 @@ export function startFarm(api) {
              </div>`
           : `<div class="num-pad" id="numbers">
                ${[2, 3, 4]
-                 .map((n) => `<button class="num-btn" type="button" data-num="${n}">${n}</button>`)
+                 .map(
+                   (n) => `<button class="num-btn" type="button" data-num="${n}" aria-label="${n}">
+                     <span class="dots">${Array.from({ length: n }, () => '<span class="dot"></span>').join('')}</span>
+                   </button>`,
+                 )
                  .join('')}
              </div>`}
       </div>
@@ -68,8 +61,8 @@ export function startFarm(api) {
     api.root.querySelector('[data-say]').addEventListener('click', () => {
       speak(
         phase === 'feed'
-          ? 'Амьтан бүрийг зөв хоолоор хооллоё.'
-          : 'Хэдэн амьтан байна вэ?',
+          ? 'Амьтан бүрийг зөв хоолоор нь хооллоё.'
+          : 'Хэдэн амьтан байгааг хамтдаа тоолъё.',
       );
     });
 
@@ -87,16 +80,18 @@ export function startFarm(api) {
         btn.addEventListener('click', () => {
           const animal = ANIMALS.find((a) => a.id === selected);
           if (!animal) {
-            feedback('Эхлээд амьтныг сонго.', 'bad');
-            speak('Эхлээд амьтныг сонго.');
+            feedback('Эхлээд амьтнаа сонгоорой.', 'bad');
+            speak('Эхлээд амьтнаа сонгоорой.');
             return;
           }
           if (btn.dataset.food !== animal.food) {
+            api.miss?.();
             sfx('nope');
             btn.classList.add('shake');
             setTimeout(() => btn.classList.remove('shake'), 500);
-            feedback(`${animal.name} ${LOOKUP(btn.dataset.food)} иддэггүй шүү.`, 'bad');
-            speak(`${animal.name} ${LOOKUP(btn.dataset.food)} иддэггүй. Өөр хоол сонго.`);
+            const wrongFood = LOOKUP(btn.dataset.food);
+            feedback(`${animal.name} ${wrongFood} идэхгүй.`, 'bad');
+            speak(`${animal.name} ${wrongFood} идэхгүй.`);
             return;
           }
 
@@ -130,17 +125,18 @@ export function startFarm(api) {
             speak(`Тийм ээ! ${ANIMALS.length} амьтан байна.`);
             setTimeout(() => api.finish({ correct: 2, total: 2 }), 1600);
           } else {
+            api.miss?.();
             sfx('nope');
             btn.classList.add('shake');
             setTimeout(() => btn.classList.remove('shake'), 500);
-            feedback('Дахин тоолж үз. Нэг, хоёр, гурав…', 'bad');
-            speak('Дахин тоолж үз.');
+            feedback('Дахин тоолж үзээрэй.', 'bad');
+            speak('Дахин тоолж үзээрэй.');
           }
         });
       });
     }
 
-    speak(phase === 'feed' ? 'Амьтан бүрийг зөв хоолоор хооллоё.' : 'Хэдэн амьтан байна вэ?');
+    speak(phase === 'feed' ? 'Амьтан бүрийг зөв хоолоор нь хооллоё.' : 'Хэдэн амьтан байгааг хамтдаа тоолъё.');
   }
 
   function LOOKUP(id) {

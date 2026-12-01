@@ -1,16 +1,6 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
-
-const COLORS = [
-  { id: 'red', hex: '#ff8a7a', name: 'Улаан' },
-  { id: 'orange', hex: '#ffb35c', name: 'Улбар шар' },
-  { id: 'yellow', hex: '#ffd166', name: 'Шар' },
-  { id: 'green', hex: '#74c69d', name: 'Ногоон' },
-  { id: 'blue', hex: '#7eb8f7', name: 'Цэнхэр' },
-  { id: 'purple', hex: '#b39ddb', name: 'Ягаан' },
-];
-
-const PARTS = ['stem', 'leaf1', 'leaf2', 'pot', 'petal1', 'petal2', 'petal3', 'petal4', 'petal5', 'center'];
+import { COLORING_COLORS as COLORS, COLORING_PARTS as PARTS } from '../content/legacy.js';
 
 export function startColoring(api) {
   let active = COLORS[0];
@@ -22,7 +12,7 @@ export function startColoring(api) {
     <div class="prompt-row">
       <div class="prompt-copy">
         <p class="round-tag">Бүтээлч</p>
-        <p class="prompt">Өнгөө сонгоод цэцгийг буд.</p>
+        <p class="prompt">Өнгөө сонгоод цэцгийг будаарай.</p>
       </div>
       <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
     </div>
@@ -77,7 +67,7 @@ export function startColoring(api) {
   };
 
   api.root.querySelector('[data-say]').addEventListener('click', () => {
-    speak('Өнгөө сонгоод цэцгийг буд.');
+    speak('Өнгөө сонгоод цэцгийг будаарай.');
   });
 
   api.root.querySelectorAll('[data-color]').forEach((btn) => {
@@ -113,5 +103,5 @@ export function startColoring(api) {
     });
   });
 
-  speak('Өнгөө сонгоод цэцгийг буд.');
+  speak('Өнгөө сонгоод цэцгийг будаарай.');
 }

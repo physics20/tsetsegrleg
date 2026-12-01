@@ -1,12 +1,6 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
-
-const SHAPES = [
-  { id: 'circle', name: 'Дугуй' },
-  { id: 'square', name: 'Дөрвөлжин' },
-  { id: 'triangle', name: 'Гурвалжин' },
-  { id: 'star', name: 'Од' },
-];
+import { SHAPES } from '../content/legacy.js';
 
 function shuffled(list) {
   const copy = [...list];
@@ -28,7 +22,7 @@ export function startShapes(api) {
     <div class="prompt-row">
       <div class="prompt-copy">
         <p class="round-tag">Хэлбэр</p>
-        <p class="prompt">Хэлбэр бүрийг тохирох нүхэнд нь хий.</p>
+        <p class="prompt">Хэлбэр бүрийг тохирох нүхэнд нь хийж өгөөч.</p>
       </div>
       <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
     </div>
@@ -87,7 +81,7 @@ export function startShapes(api) {
   };
 
   api.root.querySelector('[data-say]').addEventListener('click', () => {
-    speak('Хэлбэр бүрийг тохирох нүхэнд нь хий.');
+    speak('Хэлбэр бүрийг тохирох нүхэнд нь хийж өгөөч.');
   });
 
   pieces.addEventListener('pointerdown', (e) => {
@@ -140,8 +134,9 @@ export function startShapes(api) {
     if (target && target.dataset.drop === shape.id) {
       place(piece, target, shape);
     } else if (target) {
+      api.miss?.();
       sfx('nope');
-      feedback('Энэ нүх өөр хэлбэрийнх байна. Дахин хар.', 'bad');
+      feedback('Энэ нүх өөр хэлбэрийнх байна. Дахин хараарай.', 'bad');
       speak('Энэ нүх өөр хэлбэрийнх байна.');
     }
     drag = null;
@@ -165,11 +160,13 @@ export function startShapes(api) {
         place(piece, hole, shape);
         selected = null;
       } else {
+        api.miss?.();
         sfx('nope');
-        feedback('Энэ нүх өөр хэлбэрийнх байна. Дахин хар.', 'bad');
+        feedback('Энэ нүх өөр хэлбэрийнх байна. Дахин хараарай.', 'bad');
+        speak('Энэ нүх өөр хэлбэрийнх байна. Дахин хараарай.');
       }
     });
   });
 
-  speak('Хэлбэр бүрийг тохирох нүхэнд нь хий.');
+  speak('Хэлбэр бүрийг тохирох нүхэнд нь хийж өгөөч.');
 }

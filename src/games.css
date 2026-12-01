@@ -56,27 +56,6 @@
   width: clamp(104px, 16vw, 160px);
 }
 
-.hero-chips {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 14px;
-}
-
-.hero-chips .star-chip {
-  margin-top: 0;
-}
-
-.profile-chip {
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: #fff;
-  border: 3px solid var(--line);
-  font-weight: 800;
-  box-shadow: 0 8px 16px rgba(74, 60, 45, 0.07);
-}
-
 /* ---------- Профайл цонх ---------- */
 
 .sheet {
@@ -436,7 +415,7 @@
 /* ---------- Гэр ---------- */
 
 .ger-stage {
-  width: min(420px, 86vw);
+  width: min(232px, 58vw);
   padding: 8px;
   border-radius: 30px;
   background: #f3fbf6;
@@ -460,10 +439,64 @@
 }
 
 .ger-tray {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  width: min(300px, 82vw);
+  margin: 0 auto;
+}
+
+/* Зурган карт: модон хүрээ, дэвсгэр дээр бодит гэр босгох зураг,
+   доод талд нь нэрийн бараан тууз. */
+.ger-tray .part-btn {
+  position: relative;
+  display: block;
+  padding: 5px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #e6cba0, #c9a171);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.65) inset,
+    0 14px 22px -16px rgba(74, 60, 45, 0.75);
+  overflow: hidden;
+}
+
+.ger-tray .part-btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.ger-tray .part-figure {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #e8e1d2;
+}
+
+.ger-tray .part-btn:last-child:nth-child(odd) .part-figure {
+  aspect-ratio: 16 / 6;
+}
+
+.ger-tray .part-figure .part-art {
+  object-fit: cover;
+}
+
+.ger-tray .part-name {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  padding: 7px 9px;
+  border-radius: 0 0 11px 11px;
+  background: linear-gradient(180deg, rgba(24, 20, 30, 0.28), rgba(24, 20, 30, 0.74));
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: left;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .part-btn {
@@ -483,9 +516,53 @@
   opacity: 0.35;
 }
 
+/* Зурган карт дээр «хэрэглэгдсэн» нь бүдэг биш, зөвхөн өнгөгүй болно. */
+.ger-tray .part-btn.used {
+  opacity: 0.5;
+  filter: saturate(0.55);
+}
+
 .part-emoji {
   font-size: 1.35rem;
   line-height: 1;
+}
+
+/* Хэсэг тус бүрийн зураг — эможи дээрээ давхарлана.
+   Зураг ачаалагдвал л харагдана; алдаа гарвал эможи (fallback) үлдэнэ. */
+.part-figure {
+  position: relative;
+  display: block;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 2px;
+}
+
+.part-figure .part-emoji {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.part-figure .part-emoji .art-pic {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+}
+
+.part-figure .part-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  pointer-events: none;
+}
+
+.part-figure .part-art.loaded {
+  opacity: 1;
 }
 
 /* ---------- Дуу ---------- */
@@ -840,3 +917,470 @@
     font-size: 0.8rem;
   }
 }
+
+/* ---------- Агуулгын бүтэц: зурган хариулт, байрлалтай дүр зураг ---------- */
+
+.answer-letter {
+  font-size: clamp(2.2rem, 8vw, 3rem);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.answer-swatch {
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.75), 0 6px 12px rgba(74, 60, 45, 0.12);
+}
+
+.answer-text {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  font-size: clamp(1.3rem, 4.5vw, 2rem);
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.answer-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+}
+
+.answer-count img {
+  width: clamp(26px, 6vw, 40px);
+  height: auto;
+}
+
+.scene-count {
+  height: auto;
+  min-height: clamp(110px, 26vw, 170px);
+  gap: 8px;
+}
+
+.scene-count img {
+  width: clamp(38px, 9vw, 62px);
+}
+
+/* Нуугдсан эрдэнэ: объект бүр координатаараа байрлана (inline left/top/width/z). */
+.search-scene.scene-image {
+  background-size: cover;
+  background-position: center;
+}
+
+.search-scene .find {
+  position: absolute;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+}
+
+.search-scene .find img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 6px rgba(58, 53, 70, 0.18));
+}
+
+.search-scene .find:hover,
+.search-scene .find:focus-visible {
+  background: none;
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.search-scene .find.found {
+  background: none;
+  box-shadow: 0 0 0 5px rgba(255, 209, 102, 0.9);
+  border-radius: 22px;
+}
+
+/* Дүр зураг бүтээгч: газрын бодит зураг дээр тунгалаг наалт. */
+.builder-scene {
+  background-size: cover;
+  background-position: center;
+}
+
+.builder-scene::after {
+  content: none;
+}
+
+.builder-scene .placed {
+  width: clamp(40px, 11vw, 68px);
+  height: auto;
+  filter: drop-shadow(0 4px 6px rgba(58, 53, 70, 0.2));
+}
+
+.sticker-btn img {
+  width: 74%;
+  height: 74%;
+  object-fit: contain;
+}
+
+/* Хэв маяг */
+.pattern-swatch {
+  width: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.8);
+}
+
+.pattern-card img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+
+/* Үлгэр */
+.story-pic {
+  width: clamp(46px, 11vw, 72px);
+  height: auto;
+  object-fit: contain;
+}
+
+.story-text p {
+  margin: 0 0 0.45em;
+  font-size: clamp(1rem, 1.9vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Тоолох хариулт: тооны оронд цэгээр харуулна (уншихгүй). */
+.num-btn .dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 46px;
+}
+
+.num-btn .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.82;
+}
+
+/* Слот сонголт: 3 карт нэг баганаар сунахгүй, 2 баганатай товч болно. */
+.choices.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 16px);
+}
+
+.choices.pick-grid .choice-img {
+  aspect-ratio: 4 / 3;
+}
+
+.choices.pick-grid > .choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.choices.pick-grid .choice-label {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+/* Газрын сонголт: гурван карт нэг эгнээнд (утас дээр ч багтана). */
+.place-pick .choice {
+  flex: 1 1 118px;
+  max-width: 170px;
+  min-width: 0;
+}
+
+.place-pick .choice-img {
+  aspect-ratio: 1 / 1;
+}
+
+.place-pick .choice-label {
+  white-space: normal;
+  text-align: center;
+}
+
+/* Ялгаатайг ол: зургийг дэвсгэр болгон харуулна (img paint асуудалгүй). */
+.diff-art {
+  display: block;
+  width: 78%;
+  aspect-ratio: 1;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Хариултын товчнууд нэг эгнээнд багтана: 2 сонголт — 2 багана, 3 — 3 багана. */
+.choices.count-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.choices.count-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.choices.count-2 .choice-img,
+.choices.count-3 .choice-img {
+  aspect-ratio: 1 / 1;
+}
+
+.choices .choice-label {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.choices.count-3 .choice {
+  min-width: 0;
+}
+
+.choices.count-2 .choice,
+.choices.count-3 .choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 8px;
+  height: auto;
+  overflow: visible;
+}
+
+.choices.count-2 .choice-img,
+.choices.count-3 .choice-img {
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+}
+
+.choices.count-2 .choice-label,
+.choices.count-3 .choice-label {
+  flex: 0 0 auto;
+}
+
+/* Дуу таних: дугуй товч дүр зургийн голд байрлана. */
+.scene {
+  display: grid;
+  place-items: center;
+}
+
+.sound-orb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 20px;
+  font-size: clamp(1.8rem, 6vw, 2.4rem);
+  color: var(--ink);
+  border-radius: 28px;
+  background: radial-gradient(circle at 50% 35%, #fff9e6, #ffe9b8);
+  box-shadow: 0 12px 24px rgba(74, 60, 45, 0.14);
+}
+
+.sound-orb span {
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+/* Тоглоомын нэр хоёр мөрөнд багтана (тайрагдахгүй). */
+.topbar-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.9rem;
+  line-height: 1.15;
+}
+
+/* Үлгэрийн картын дээд зураг нэг өргөн зураг байна. */
+.story-art img {
+  width: 100%;
+  height: clamp(96px, 24vw, 140px);
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+/* Хэв маягийн өнгийн карт: .pattern-card-ийн дэвсгэрийг дарна. */
+.pattern-card.pattern-swatch {
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.8), 0 6px 12px rgba(74, 60, 45, 0.12);
+}
+
+.pattern-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.6vw, 12px);
+}
+
+/* Хэлбэр: дөрвөн нүх, дөрвөн хэлбэр нэг эгнээнд. */
+.holes,
+.pieces {
+  flex-wrap: nowrap;
+  gap: clamp(8px, 2vw, 14px);
+}
+
+.hole,
+.shape-piece {
+  flex: 0 1 clamp(56px, 15vw, 84px);
+  min-width: 0;
+}
+
+/* ---------- Дасгал: Холбох (match) ---------- */
+
+.match-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.match-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-soft, #6c5b7a);
+  text-align: center;
+}
+
+.match-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.match-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.match-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 96px;
+  padding: 8px;
+  border: 3px solid #f0e4d3;
+  border-radius: 18px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+}
+
+.match-card .match-img {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 96px;
+}
+
+.match-card .match-img img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.match-card .match-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.match-left {
+  cursor: grab;
+}
+
+.match-left.selected {
+  border-color: #4f9be8;
+  background: #f2f8ff;
+  box-shadow: 0 0 0 3px rgba(79, 155, 232, 0.22);
+}
+
+.match-card.matched {
+  border-color: #59b57a;
+  background: #f2fbf5;
+  cursor: default;
+}
+
+.match-card.dragging {
+  position: relative;
+  z-index: 6;
+  cursor: grabbing;
+}
+
+.match-empty {
+  font-size: 1.8rem;
+}
+
+@media (max-width: 520px) {
+  .match-board {
+    gap: 8px;
+  }
+
+  .match-card {
+    min-height: 84px;
+    padding: 6px;
+    border-width: 2px;
+  }
+
+  .match-card .match-img {
+    height: 74px;
+  }
+
+  .match-hint {
+    font-size: 0.74rem;
+  }
+}
+
+/* ---------- Дасгал: Дараалал (sequence) ---------- */
+.seq-screen { display: grid; gap: 14px; }
+.seq-hint { margin: 0; color: #5b6472; font-weight: 700; }
+.seq-slots { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.seq-slot { width: 96px; min-height: 110px; border: 2px dashed #c9d2e3; border-radius: 16px; background: #f7f9fc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
+.seq-slot.filled { border-style: solid; border-color: #79c99a; background: #eefbf3; }
+.seq-slot-num { font-weight: 900; color: #7b8798; }
+.seq-slot-card img { width: 64px; height: 64px; object-fit: contain; }
+.seq-tray { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.seq-card { width: 96px; min-height: 110px; border: 2px solid #d7dde8; border-radius: 16px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; cursor: pointer; }
+.seq-card.used { opacity: 0.35; pointer-events: none; }
+.seq-card.shake { animation: shake 0.5s; }
+.seq-img img { width: 64px; height: 64px; object-fit: contain; }
+.seq-label { font-size: 0.85rem; font-weight: 700; text-align: center; }
+.seq-empty { font-size: 2rem; }

@@ -1,25 +1,59 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
-import { pic } from '../illustrations.js';
+import { asset } from '../content/assets.js';
 
-export function art(a) {
-  if (!a) return '';
-  if (a.html) return a.html;
-  if (a.img) return `<img src="${a.img}" alt="${a.alt ?? ''}" />`;
-  return pic(a.emoji, { size: a.size ?? 1 });
+/** Хариултын дараалал — зөв хариултын байрлал жигд, санамсаргүй байна. */
+function shuffle(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
 }
 
-function choiceArt(c) {
-  if (c.text) return `<span class="text-tile">${c.text}</span>`;
-  if (c.img) return `<img src="${c.img}" alt="" />`;
-  return pic(c.emoji, { size: c.em ?? 1.7 });
+function picture(id, alt = '') {
+  const entry = asset(id);
+  return `<img src="${entry.src}" alt="${alt || entry.alt}" draggable="false" loading="lazy" />`;
+}
+
+// Багшийн өөрөө оруулсан зураг: data URL эсвэл /img/… зам (asset бүртгэлд байхгүй).
+function attr(value) {
+  return String(value ?? '').replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  );
+}
+
+function imgSrc(src, alt = '') {
+  return `<img src="${attr(src)}" alt="${attr(alt)}" draggable="false" loading="lazy" />`;
+}
+
+function answerArt(a) {
+  if (a.letter) return `<span class="answer-letter">${a.letter}</span>`;
+  if (a.swatch) return `<span class="answer-swatch" style="--swatch:${a.swatch}"></span>`;
+  if (a.count) {
+    return `<span class="answer-count">${Array.from({ length: a.count }, () => picture(a.asset)).join('')}</span>`;
+  }
+  if (a.img) return imgSrc(a.img, a.alt || a.label);
+  if (a.text) return `<span class="answer-text">${attr(a.text)}</span>`;
+  return picture(a.asset, a.label);
+}
+
+function sceneArt(scene) {
+  if (!scene) return '';
+  if (scene.html) return scene.html;
+  if (scene.count) {
+    return `<span class="answer-count scene-count">${Array.from({ length: scene.count }, () => picture(scene.asset)).join('')}</span>`;
+  }
+  if (scene.img) return imgSrc(scene.img, scene.alt || '');
+  return `<img src="${asset(scene.asset).src}" alt="${asset(scene.asset).alt}" draggable="false" />`;
 }
 
 export function startQuiz(api, { rounds }) {
   const taught = new Set();
   let index = 0;
   let wrong = 0;
-  let selected = new Set();
   let locked = false;
   let advance = null;
 
@@ -35,11 +69,13 @@ export function startQuiz(api, { rounds }) {
   function draw() {
     clear();
     wrong = 0;
-    selected = new Set();
     locked = false;
 
     const round = rounds[index];
     const teach = Boolean(round.teach) && !taught.has(round.id);
+    const answers = shuffle(round.answers);
+    // `audio` — багшийн «Дуугаар унших текст»; байхгүй бол асуултыг уншина.
+    const speech = round.audio || round.prompt;
     api.progress(index, rounds.length);
 
     api.content(`
@@ -48,11 +84,10 @@ export function startQuiz(api, { rounds }) {
           ${round.tag ? `<p class="round-tag">${round.tag}</p>` : ''}
           <p class="prompt">${round.prompt}</p>
         </div>
-        <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
+        <button class="icon-btn speak" type="button" data-say aria-label="Асуултыг дахин сонсох">🔊</button>
       </div>
 
-      ${round.scene ? `<figure class="scene${round.scene.html ? ' html-scene' : ''}">${art(round.scene)}</figure>` : ''}
-      ${round.note ? `<p class="round-note">${round.note}</p>` : ''}
+      ${round.scene ? `<figure class="scene">${sceneArt(round.scene)}</figure>` : ''}
 
       ${
         teach
@@ -67,14 +102,13 @@ export function startQuiz(api, { rounds }) {
           : ''
       }
 
-      <div class="choices count-${round.choices.length}${teach ? ' is-hidden' : ''}" id="choices">
-        ${round.choices
+      <div class="choices count-${answers.length}${teach ? ' is-hidden' : ''}" id="choices">
+        ${answers
           .map(
-            (c) => `
-          <button class="choice" type="button" data-choice="${c.id}">
-            <span class="choice-img">${choiceArt(c)}</span>
-            ${c.label ? `<span class="choice-label">${c.label}</span>` : ''}
-            <span class="tick" aria-hidden="true">✓</span>
+            (a) => `
+          <button class="choice" type="button" data-choice="${a.id}">
+            <span class="choice-img">${answerArt(a)}</span>
+            ${a.label ? `<span class="choice-label">${a.label}</span>` : ''}
           </button>`,
           )
           .join('')}
@@ -83,9 +117,9 @@ export function startQuiz(api, { rounds }) {
       <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
     `);
 
-    api.root.querySelector('[data-say]').addEventListener('click', () => speak(round.prompt));
+    api.root.querySelector('[data-say]').addEventListener('click', () => speak(speech));
     api.root.querySelectorAll('[data-choice]').forEach((btn) => {
-      btn.addEventListener('click', () => pick(btn.dataset.choice));
+      btn.addEventListener('click', () => pick(btn.dataset.choice, answers));
     });
 
     if (teach) {
@@ -95,37 +129,22 @@ export function startQuiz(api, { rounds }) {
         api.root.querySelector('#coach')?.remove();
         api.root.querySelector('#choices')?.classList.remove('is-hidden');
         sfx('ok');
-        speak(round.prompt);
+        speak(speech);
       });
-      speak(`${round.prompt} “${round.teach}” гэж хэлээрэй.`);
-    } else {
-      speak(round.prompt);
+      speak(`${speech} “${round.teach}” гэж хэлээрэй.`);
+    } else if (!round.quiet) {
+      speak(speech);
     }
 
     round.bind?.(api.root, round);
   }
 
-  function pick(id) {
+  function pick(id, answers) {
     if (locked) return;
     const round = rounds[index];
-    const choice = round.choices.find((c) => c.id === id);
+    const choice = answers.find((a) => a.id === id);
     const el = api.root.querySelector(`[data-choice="${id}"]`);
     if (!choice || !el) return;
-
-    if (round.multi) {
-      if (choice.correct) {
-        if (selected.has(id)) return;
-        selected.add(id);
-        el.classList.add('correct');
-        sfx('ok');
-        const left = round.choices.filter((c) => c.correct && !selected.has(c.id));
-        if (!left.length) win();
-      } else {
-        wrong += 1;
-        nudge(el, round.retry);
-      }
-      return;
-    }
 
     if (choice.correct) {
       el.classList.add('correct');
@@ -140,6 +159,7 @@ export function startQuiz(api, { rounds }) {
   }
 
   function nudge(el, text) {
+    api.miss?.();
     sfx('nope');
     el.classList.add('shake');
     setTimeout(() => el.classList.remove('shake'), 520);

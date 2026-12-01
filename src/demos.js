@@ -103,7 +103,7 @@ export const DEMOS = {
   pattern: {
     steps: [
       step('<span class="demo-em">🔴</span><span class="demo-em">🔵</span><span class="demo-em">🔴</span><span class="demo-em">🔵</span><span class="demo-em">❓</span>', 'Дарааллыг хар.'),
-      step('<span class="demo-em xl">🔵</span>', 'Улаан, цэнхэр, улаан… дараагийнх нь цэнхэр.', { tap: true }),
+      step('<span class="demo-em xl">🔴</span>', 'Улаан, цэнхэр, улаан, цэнхэр… дараагийнх нь улаан.', { tap: true }),
       step('<span class="demo-em xl">⭐</span>', 'Зөв дүрсийг сонгоорой.', { win: true }),
     ],
   },
@@ -159,7 +159,7 @@ function teacherSteps(game) {
     step('<span class="demo-em">🧒</span>', 'Тоглолт дуусахад хүүхдийн дүн автоматаар таны самбарт ирнэ.'),
     step('<span class="demo-em">📊</span>', '«Дүн» хэсэгт хүүхэд бүрийн од, зөв хариулт, сэдвийн ахиц харагдана.'),
     step('<span class="demo-em">🟢</span><span class="demo-em">🟡</span><span class="demo-em">🔴</span>', 'Сэдвийн ахиц ногоон, шар, улаанаар ялгагдана. Улаан сэдэвт анхаарлаа хандуулна.'),
-    step('<span class="demo-em">✍️</span>', '«Асуулт» хэсэгт зураг, дуу, зөв хариулттай өөрийн асуултаа үүсгэнэ.'),
+    step('<span class="demo-em">✍️</span>', '«Миний тоглоом» хэсэгт зураг, дуу, зөв хариулттай өөрийн асуултаа үүсгэж тоглоом бүтээнэ.'),
     step('<span class="demo-em">🖼️</span>', 'Хүүхдийн зурсан зургийг баталсны дараа л самбарт гаргана.'),
     step('<span class="demo-em xl">🖨️</span>', 'Тайланг хэвлэх эсвэл CSV болгон татаж эцэг эхтэй хуваалцана.', { win: true }),
   ];

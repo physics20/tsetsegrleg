@@ -9,6 +9,7 @@ import {
   saveClass,
   saveJoinCode,
 } from './firebase.js';
+import { isValidToken, normalizeToken, syncMembership } from './membership.js';
 
 const CLASS_KEY = 'misheel-class-v1';
 const MEMBER_CACHE = 'misheel-class-members-v1';
@@ -40,12 +41,11 @@ export function decodeInvite(code) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-export function buildInviteLink({ uid, name, className }) {
-  return `${location.origin}${location.pathname}#join=${encodeInvite({
-    t: uid,
-    n: name,
-    c: className,
-  })}`;
+export function buildInviteLink({ uid, name, className, token }) {
+  const payload = { t: uid, n: name, c: className };
+  const key = normalizeToken(token);
+  if (isValidToken(key)) payload.k = key;
+  return `${location.origin}${location.pathname}#join=${encodeInvite(payload)}`;
 }
 
 export function parseInviteLink() {
@@ -55,10 +55,12 @@ export function parseInviteLink() {
   try {
     const data = decodeInvite(raw);
     if (!data || typeof data.t !== 'string' || !data.t) return null;
+    const token = normalizeToken(data.k);
     return {
       teacherUid: data.t,
       teacherName: String(data.n || 'Багш').slice(0, 40),
       className: String(data.c || DEFAULT_CLASS).slice(0, 40),
+      token: isValidToken(token) ? token : '',
     };
   } catch {
     return null;
@@ -105,12 +107,18 @@ export function parseMemberCode(code) {
 /* ---------------- Багшийн анги ---------------- */
 
 // Эцэг эхийн төхөөрөмж дээр: аль багшийн ангид бүртгүүлснээ хадгална.
-export function saveClassContext({ teacherUid, className }) {
+export function saveClassContext({ teacherUid, className, token }) {
   if (!teacherUid) return;
+  const key = normalizeToken(token);
   try {
     localStorage.setItem(
       CONTEXT_KEY,
-      JSON.stringify({ teacherUid, className, at: new Date().toISOString() }),
+      JSON.stringify({
+        teacherUid,
+        className,
+        ...(isValidToken(key) ? { token: key } : {}),
+        at: new Date().toISOString(),
+      }),
     );
   } catch {
     /* storage хаалттай */
@@ -488,7 +496,15 @@ export function openJoinSheet({
       return;
     }
     clearInviteHash();
-    saveClassContext({ teacherUid: invite.teacherUid, className: invite.className });
+    saveClassContext({ teacherUid: invite.teacherUid, className: invite.className, token: invite.token });
+    if (invite.token) {
+      // Гишүүнчлэлийн тэмдэг: RTDB + Firestore. Амжилтгүй бол дараалалд орж дараа нь дахин оролдоно.
+      void syncMembership({
+        teacherUid: invite.teacherUid,
+        token: invite.token,
+        className: invite.className,
+      });
+    }
 
     const code = makeJoinCode();
     const codeSaved = await saveJoinCode(code, {

@@ -1,27 +1,7 @@
 import { sfx, speak } from '../audio.js';
 import { burst } from '../effects.js';
 import { pic } from '../illustrations.js';
-
-const ROUNDS = [
-  {
-    target: '🐱',
-    prompt: 'Гэрлээр хайж муурыг ол.',
-    found: 'Сайн байна! Муур олдлоо.',
-    cells: ['🐱', '🐶', '🐭', '🐰', '🐻', '🦊', '🐼', '🐨', 'А', 'Б', 'Д', 'О', '🌙', '⭐', '☀️', '🌷'],
-  },
-  {
-    target: 'А',
-    prompt: 'Гэрлээр хайж «А» үсгийг ол.',
-    found: 'Тийм ээ! Энэ «А» үсэг.',
-    cells: ['Б', 'Д', 'А', 'О', '🐱', '🌙', '🐶', '⭐', '🐭', '☀️', '🐰', '🌷', '🐻', 'Е', '🐼', 'У'],
-  },
-  {
-    target: '☀️',
-    prompt: 'Гэрлээр хайж нарыг ол.',
-    found: 'Оллоо! Нар тэнгэрт байна.',
-    cells: ['🌙', '⭐', '☀️', '☁️', '🌷', '🐦', '🍎', '🐱', '🌳', '🐰', '🦋', '🐶', '🏠', '🚗', '🐻', 'А'],
-  },
-];
+import { FLASHLIGHT_ROUNDS as ROUNDS } from '../content/legacy.js';
 
 function shuffle(list) {
   const copy = [...list];
@@ -62,7 +42,7 @@ export function startFlashlight(api) {
         <div class="torch-dark" aria-hidden="true"></div>
         <div class="torch-glow" aria-hidden="true"></div>
       </div>
-      <p class="round-note">Гэрлээ хөдөлгөж хар. Дараа нь зөв зурган дээр дар.</p>
+      <p class="round-note">Гэрлээ хөдөлгөж хараарай. Дараа нь зөв зурган дээр дарна уу.</p>
       <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
     `);
 
@@ -99,11 +79,12 @@ export function startFlashlight(api) {
             }
           }, 1700);
         } else {
+          api.miss?.();
           sfx('nope');
           cell.classList.add('shake');
           setTimeout(() => cell.classList.remove('shake'), 500);
-          feedback('Энэ биш байна. Гэрлээ хөдөлгөж дахин хар.', 'bad');
-          speak('Энэ биш байна. Дахин хар.');
+          feedback('Энэ биш байна. Гэрлээ хөдөлгөж дахин хараарай.', 'bad');
+          speak('Энэ биш байна. Гэрлээ хөдөлгөж дахин хараарай.');
         }
       });
     });

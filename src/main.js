@@ -30,11 +30,41 @@ import {
   parseInviteLink,
   readClassContext,
 } from './classlink.js';
+import { flushPendingMembership, syncMembership } from './membership.js';
 import { confetti } from './effects.js';
 import { DEMOS, hasSeenDemo, markDemoSeen, openDemo } from './demos.js';
 import { openTeacherPanel } from './teacher.js';
+import { registerCustomGame } from './customquiz.js';
+import { cloudAssets, hydrateExercise } from './exercise-assets.js';
+import { exerciseGameId, exerciseToGame, publishedExercises } from './exercises.js';
+import { startExercise } from './exercise-games.js';
+import { createAppMenu } from './menu.js';
 
 const app = document.querySelector('#app');
+
+// Одоогийн дэлгэц — цэснээс хаашаа буцахаа зөв сонгоход хэрэглэнэ.
+let view = 'home';
+
+// Бүх дэлгэцэд ижил ☰ цэс: нэг удаа үүсгэж, дэлгэц бүрт sync хийнэ.
+const appMenu = createAppMenu({
+  onChild: () => openChildSheet(view === 'home' ? 'home' : 'dashboard'),
+  onAccount: () => openAccountSheet(),
+  onAnimal: () => openAnimal(),
+  onDashboard: () => renderDashboard(),
+  onMakeGame: () => openTeacherPanelAt('games', view),
+});
+
+function syncAppMenu(visible = true) {
+  appMenu.sync({
+    visible,
+    stars: progress.stars,
+    childName: currentChild()?.name || '',
+    accountName: account?.name || '',
+    accountEmoji: account ? roleMeta(account.role).emoji : '🔐',
+    isTeacher: account?.role === 'teacher',
+    signedIn: Boolean(account),
+  });
+}
 const BASE_KEY = 'misheel-progress-v2';
 
 // Тоглоом бүрийн зураглалын ертөнц (src/art.css)
@@ -103,6 +133,8 @@ let children = [];
 let results = [];
 let currentChildId = '';
 let classAssignments = [];
+let classQuizzes = [];
+let classExercises = [];
 let assignmentsSig = '';
 
 function ownerKey() {
@@ -455,20 +487,58 @@ function cardHTML(game) {
 // Багшийн оноосон даалгаврыг (ангийн контекст байвал) татна.
 async function loadAssignments() {
   const ctx = readClassContext();
-  if (!ctx?.teacherUid || !account?.uid) {
+  // Багш өөрийн төхөөрөмж дээр ч ангийнхаа даалгавар, тоглоомыг харна.
+  const teacherUid = ctx?.teacherUid || (account?.role === 'teacher' ? account.uid : '');
+  if (!teacherUid || !account?.uid) {
     classAssignments = [];
+    classQuizzes = [];
+    classExercises = [];
     return;
   }
-  const list = await loadClassItems(ctx.teacherUid, 'assignments');
+  const list = await loadClassItems(teacherUid, 'assignments');
   if (!Array.isArray(list)) return;
+
+  // Багшийн өөрөө зохиосон сорил тоглоомууд (`kind: 'quiz'`) — жагсаалтад бүртгэнэ.
+  const quizzes = list.filter(
+    (a) => a && a.kind === 'quiz' && Array.isArray(a.questions) && a.questions.length,
+  );
+  quizzes.forEach((quiz) => registerCustomGame(quiz));
+  classQuizzes = quizzes;
+
+  // Багшийн нийтэлсэн дасгалууд (`kind: 'exercise'`, `status: 'published'`).
+  // Ноорог эсвэл дутуу дасгал энд хэзээ ч орохгүй.
+  const assets = cloudAssets(list);
+  const exercises = publishedExercises(list).map((exercise) => hydrateExercise(exercise, assets));
+  exercises.forEach((exercise) => {
+    const game = exerciseToGame(exercise);
+    if (!game) return;
+    GAMES[game.id] = {
+      id: game.id,
+      title: game.title,
+      meta: game.meta,
+      emoji: game.emoji,
+      art: game.art,
+      custom: true,
+      start: (api) => startExercise(api, exercise),
+    };
+  });
+  classExercises = exercises;
+
   const childName = String(currentChild()?.name || '').trim().toLowerCase();
   const next = list.filter(
     (a) =>
       a &&
+      a.kind !== 'quiz' &&
+      a.kind !== 'exercise' &&
+      a.kind !== 'asset' &&
       (a.target === 'class' ||
         (childName && String(a.childName || '').trim().toLowerCase() === childName)),
   );
-  const sig = JSON.stringify(next.map((a) => [a.id, a.childName, a.games]));
+  const sig = JSON.stringify([
+    next.map((a) => [a.id, a.childName, a.games]),
+    quizzes.map((q) => [q.id, q.title, q.questions?.length || 0]),
+    exercises.map((e) => [e.id, e.title, e.rounds?.length || 0]),
+  ]);
   classAssignments = next;
   if (sig !== assignmentsSig && run === null && !document.querySelector('.sheet') && document.querySelector('.home')) {
     assignmentsSig = sig;
@@ -487,6 +557,7 @@ function renderHome() {
   stopSpeech();
   setWorld(null);
   run = null;
+  view = 'home';
 
   const sections = CATEGORIES.map(
     (cat) => `
@@ -495,8 +566,6 @@ function renderHome() {
         <div class="game-grid compact">${cat.games.map((id) => cardHTML(GAMES[id])).join('')}</div>
       </section>`,
   ).join('');
-
-  const meta = account ? roleMeta(account.role) : null;
 
   app.innerHTML = `
     <div class="screen home">
@@ -507,21 +576,11 @@ function renderHome() {
           <h1>Мишээлтэй тоглоё</h1>
           <p class="lede">${
             account
-              ? `Сайн уу, ${escapeHTML(account.name)}! Өнөөдөр аль тоглоомоор тоглоё?`
+              ? `Сайн уу, ${escapeHTML(account.name)}!`
               : 'Сэтгэл, сайхан үг, хайх, тоолох, бүтээх — бүгд нэг дор.'
           }</p>
-          <div class="hero-chips">
-            <span class="star-chip"><span aria-hidden="true">⭐</span><strong>${progress.stars}</strong><span>од</span></span>
-            <button class="profile-chip child-chip" type="button" data-child>
-              ${currentChild() ? `👶 ${escapeHTML(currentChild().name)}` : '👶 Хүүхэд сонгох'}
-            </button>
-            <button class="profile-chip account-chip" type="button" data-account>
-              ${account ? `${meta.emoji} ${escapeHTML(account.name)}` : '🔐 Нэвтрэх'}
-            </button>
-            <button class="profile-chip animal-chip" type="button" data-animal>🖍 Амьтнаа амилуул</button>
-            <button class="profile-chip dash-chip" type="button" data-dashboard>📊 Дүн</button>
-          </div>
         </div>
+
       </header>
 
       <section class="studio-banner">
@@ -529,7 +588,7 @@ function renderHome() {
         <div class="studio-banner-copy">
           <p class="eyebrow">Шинэ</p>
           <h2>Зурсан амьтнаа амилуул</h2>
-          <p>Цаасан дээр амьтнаа зураад зураг аваарай — дэвсгэр нь арилж, амьтан чинь хөдөлнө.</p>
+          <p>Цаасан дээр амьтнаа зураад зураг аваарай.</p>
         </div>
         <button class="big-btn primary" type="button" data-animal>🎨 Эхлэх</button>
       </section>
@@ -549,15 +608,68 @@ function renderHome() {
 
       ${sections}
 
+      ${
+        classQuizzes.length
+          ? `<section class="hub-section">
+               <h2 class="section-title">🎯 Багшийн тоглоом</h2>
+               <div class="game-grid compact">${classQuizzes
+                 .map((quiz) => {
+                   const game = GAMES[`custom:${quiz.id}`];
+                   if (!game) return '';
+                   const assigned = classAssignments.some((a) => (a.games || []).includes(game.id));
+                   return `<button class="game-card compact${assigned ? ' assigned' : ''}" type="button" data-custom="${escapeHTML(game.id)}">
+                     <span class="game-thumb">${
+                       game.art
+                         ? `<img src="${game.art}" alt="" />`
+                         : `<span class="thumb-emoji">${game.emoji}</span>`
+                     }</span>
+                     <span class="game-body">
+                       <span class="game-title">${escapeHTML(game.title)}</span>
+                       <span class="game-meta">${escapeHTML(game.meta)}</span>
+                     </span>
+                     <span class="play-pill">Тоглох</span>
+                   </button>`;
+                 })
+                 .join('')}</div>
+             </section>`
+          : ''
+      }
+
+      ${
+        classExercises.length
+          ? `<section class="hub-section">
+               <h2 class="section-title">🎯 Багшийн дасгал</h2>
+               <div class="game-grid compact">${classExercises
+                 .map((exercise) => {
+                   const game = GAMES[exerciseGameId(exercise.id)];
+                   if (!game) return '';
+                   return `<button class="game-card compact assigned" type="button" data-exercise="${escapeHTML(game.id)}">
+                     <span class="game-thumb">${
+                       game.art
+                         ? `<img src="${escapeHTML(game.art)}" alt="" />`
+                         : `<span class="thumb-emoji">${game.emoji}</span>`
+                     }</span>
+                     <span class="game-body">
+                       <span class="game-title">${escapeHTML(game.title)}</span>
+                       <span class="game-meta">${escapeHTML(game.meta)}</span>
+                     </span>
+                     <span class="play-pill">Тоглох</span>
+                   </button>`;
+                 })
+                 .join('')}</div>
+             </section>`
+          : ''
+      }
+
       <footer class="home-foot">
         <button class="sound-btn" type="button" data-sound>
           ${soundOn() ? '🔊 Дуу асаалттай' : '🔇 Дуу хаалттай'}
         </button>
-        <p>${
+        ${
           account
-            ? `${meta.label} акаунт · од ба үр дүн хадгалагдана`
-            : 'Багш, эцэг эх акаунт үүсгэвэл од ба үр дүн хадгалагдана'
-        }</p>
+            ? ''
+            : '<p>Багш, эцэг эх акаунт үүсгэвэл од ба үр дүн хадгалагдана</p>'
+        }
       </footer>
     </div>`;
 
@@ -568,15 +680,27 @@ function renderHome() {
     });
   });
 
+  app.querySelectorAll('[data-custom]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx('tap');
+      openGame(btn.dataset.custom);
+    });
+  });
+
+  app.querySelectorAll('[data-exercise]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx('tap');
+      openGame(btn.dataset.exercise);
+    });
+  });
+
   const soundBtn = app.querySelector('[data-sound]');
   soundBtn.addEventListener('click', () => {
     const on = toggleSound();
     soundBtn.textContent = on ? '🔊 Дуу асаалттай' : '🔇 Дуу хаалттай';
   });
 
-  app.querySelector('[data-account]').addEventListener('click', openAccountSheet);
-  app.querySelector('[data-child]').addEventListener('click', () => openChildSheet('home'));
-  app.querySelector('[data-dashboard]').addEventListener('click', renderDashboard);
+  syncAppMenu(true);
   app.querySelectorAll('[data-animal]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sfx('tap');
@@ -589,6 +713,8 @@ function renderHome() {
 
 function openAnimal() {
   if (location.hash) history.replaceState(null, '', location.pathname);
+  view = 'animal';
+  syncAppMenu(true);
   openAnimalStudio({ owner: ownerKey(), childName: currentChild()?.name || '', onHome: renderHome });
 }
 
@@ -890,6 +1016,12 @@ function openAuthSheet() {
 /* ---------------- Хүүхэд сонгох ---------------- */
 
 function openChildSheet(origin = 'home') {
+  // Хүүхэд сонгох нь зөвхөн нэвтэрсний дараа — зочинд нэвтрэх цонх гаргана.
+  if (!account) {
+    openAccountSheet();
+    return;
+  }
+
   const sheet = document.createElement('div');
   sheet.className = 'sheet';
 
@@ -1166,17 +1298,47 @@ function teacherRosterHTML(roster) {
     </div>`;
 }
 
+// Багшийн самбарыг өгөгдсөн таб дээр нээнэ (нүүр/ цэс/ дүнгийн самбараас).
+function openTeacherPanelAt(tab, from = 'home') {
+  if (!account || account.role !== 'teacher') {
+    openAccountSheet();
+    return;
+  }
+  view = 'teacher';
+  syncAppMenu(false);
+  openTeacherPanel({
+    account,
+    children,
+    games: GAMES,
+    results,
+    addChild,
+    updateChild,
+    playGame: openGame,
+    initialTab: tab,
+    onClose: from === 'home' ? renderHome : renderDashboard,
+  });
+}
+
 function renderDashboard() {
   stopSpeech();
+  view = 'dashboard';
+  syncAppMenu(true);
   setWorld(null);
 
-  const totalStars = results.reduce((sum, r) => sum + (Number(r.stars) || 0), 0);
   const unassigned = results.filter((r) => !r.childId);
 
   const isTeacher = account?.role === 'teacher';
   if (isTeacher && account) loadClassRoster(account.uid);
   const roster = isTeacher ? buildRoster() : [];
   currentRoster = roster;
+
+  // Багшид ангийн үүлэн дэх дүн (өөр төхөөрөмжөөс ирсэн) ч тооцогдоно.
+  const classSessions = isTeacher ? classRoster.sessions || [] : [];
+  const totalStars = isTeacher
+    ? classSessions.reduce((sum, r) => sum + (Number(r.stars) || 0), 0)
+    : results.reduce((sum, r) => sum + (Number(r.stars) || 0), 0);
+  const totalPlays = isTeacher ? classSessions.length : results.length;
+  const totalChildren = isTeacher ? roster.length : children.length;
 
   const rows = children
     .map((child) => ({
@@ -1206,19 +1368,20 @@ function renderDashboard() {
       </div>
 
       <div class="stat-grid">
-        <div class="stat-card"><strong>${children.length}</strong><span>хүүхэд</span></div>
-        <div class="stat-card"><strong>${results.length}</strong><span>тоглолт</span></div>
+        <div class="stat-card"><strong>${totalChildren}</strong><span>хүүхэд</span></div>
+        <div class="stat-card"><strong>${totalPlays}</strong><span>тоглолт</span></div>
         <div class="stat-card"><strong>${totalStars}</strong><span>од</span></div>
       </div>
 
       ${printMeta('Дүнгийн самбар')}
 
       <div class="dash-toolbar">
-        <button class="big-btn" type="button" data-add-child>+ Хүүхэд нэмэх</button>
-        <button class="big-btn" type="button" data-child-switch>👶 Хүүхэд солих</button>
+        ${account ? '<button class="big-btn" type="button" data-add-child>+ Хүүхэд нэмэх</button>' : ''}
+        ${account ? '<button class="big-btn" type="button" data-child-switch>👶 Хүүхэд солих</button>' : ''}
         <button class="big-btn" type="button" data-print>🖨 Хэвлэх</button>
         <button class="big-btn" type="button" data-csv>⬇ CSV татах</button>
         ${account?.role === 'teacher' ? '<button class="big-btn primary" type="button" data-teacher-panel>👩‍🏫 Багшийн самбар</button>' : ''}
+        ${account?.role === 'teacher' ? '<button class="big-btn" type="button" data-make-game="dashboard">🎮 Тоглоом хийх</button>' : ''}
         ${account?.role === 'teacher' ? '<button class="big-btn" type="button" data-class-link>🔗 Ангийн линк</button>' : ''}
       </div>
 
@@ -1227,7 +1390,9 @@ function renderDashboard() {
           ? teacherRosterHTML(roster)
           : rows.length
             ? `<div class="child-list">${rows.map(rowHTML).join('')}</div>`
-            : `<p class="empty-line">Одоогоор хүүхэд бүртгээгүй байна. «Хүүхэд нэмэх» товчоор эхэл.</p>`
+            : account
+              ? `<p class="empty-line">Одоогоор хүүхэд бүртгээгүй байна. «Хүүхэд нэмэх» товчоор эхэл.</p>`
+              : '<p class="empty-line">Хүүхдийн бүртгэл нэвтэрсний дараа харагдана.</p>'
       }
 
       ${
@@ -1253,8 +1418,8 @@ function renderDashboard() {
     </div>`;
 
   app.querySelector('[data-back]').addEventListener('click', renderHome);
-  app.querySelector('[data-add-child]').addEventListener('click', () => openChildSheet('dashboard'));
-  app.querySelector('[data-child-switch]').addEventListener('click', () => openChildSheet('dashboard'));
+  app.querySelector('[data-add-child]')?.addEventListener('click', () => openChildSheet('dashboard'));
+  app.querySelector('[data-child-switch]')?.addEventListener('click', () => openChildSheet('dashboard'));
   app.querySelector('[data-print]').addEventListener('click', () => window.print());
   app.querySelector('[data-csv]').addEventListener('click', () => {
     exportResultsCSV(results, `misheel-report-${stamp()}.csv`);
@@ -1263,17 +1428,10 @@ function renderDashboard() {
     btn.addEventListener('click', openClassLinkSheet);
   });
   app.querySelectorAll('[data-teacher-panel]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      openTeacherPanel({
-        account,
-        children,
-        games: GAMES,
-        results,
-        addChild,
-        updateChild,
-        onClose: renderDashboard,
-      });
-    });
+    btn.addEventListener('click', () => openTeacherPanelAt('students', view));
+  });
+  app.querySelectorAll('[data-make-game]').forEach((btn) => {
+    btn.addEventListener('click', () => openTeacherPanelAt('games', view));
   });
   app.querySelectorAll('[data-open]').forEach((btn) => {
     btn.addEventListener('click', () => renderChildResults(btn.dataset.open));
@@ -1289,6 +1447,8 @@ function renderDashboard() {
 
 function renderChildResults(id) {
   stopSpeech();
+  view = 'child';
+  syncAppMenu(true);
 
   const child = id === 'none' ? null : children.find((c) => c.id === id);
   const list = results.filter((r) => (id === 'none' ? !r.childId : r.childId === id));
@@ -1394,6 +1554,8 @@ function renderChildResults(id) {
 
 // Багшийн ангийн сурагчийн дүн (нэрээр нь локал + үүлэн дүнгээс).
 function renderClassChild(name) {
+  view = 'child';
+  syncAppMenu(true);
   stopSpeech();
   setWorld(null);
 
@@ -1509,14 +1671,21 @@ function openGame(id) {
     return;
   }
   stopSpeech();
+  // Тоглоомын үеэр ☰ цэс харагдахгүй (дээд талд амь, од байна).
+  view = 'game';
+  syncAppMenu(false);
   setWorld(WORLDS[id] || 'sky');
-  run = { id, stars: 0, correct: 0, total: 0 };
+  // Тоглолт бүр 2 амьтай: 2 удаа алдвал тоглоом дуусна.
+  run = { id, stars: 0, correct: 0, total: 0, lives: 2, mistakes: 0, totalTasks: 0, failed: false };
 
   app.innerHTML = `
     <div class="screen play" data-world="${WORLDS[id] || 'sky'}">
       <div class="topbar">
         <button class="icon-btn" type="button" data-back aria-label="Буцах">←</button>
         <p class="topbar-title">${game.title}</p>
+        <div class="lives-chip" id="livesChip" aria-label="Амь">
+          <span id="livesHearts" aria-hidden="true">❤️❤️</span>
+        </div>
         <div class="star-chip small" aria-label="Од">
           <span aria-hidden="true">⭐</span><strong id="starCount">0</strong>
         </div>
@@ -1540,14 +1709,19 @@ function openGame(id) {
   });
 
   const myRun = run;
+  const livesEl = app.querySelector('#livesHearts');
+  const paintLives = () => {
+    if (!livesEl) return;
+    livesEl.textContent = run.lives > 0 ? '❤️'.repeat(run.lives) : '💔';
+  };
   const api = {
     root: app.querySelector('#game-root'),
     content(html) {
-      if (run !== myRun) return;
+      if (run !== myRun || run.failed) return;
       api.root.innerHTML = html;
     },
     star() {
-      if (run !== myRun) return;
+      if (run !== myRun || run.failed) return;
       run.stars += 1;
       const count = document.querySelector('#starCount');
       if (count) count.textContent = run.stars;
@@ -1559,7 +1733,8 @@ function openGame(id) {
       }
     },
     progress(done, total) {
-      if (run !== myRun) return;
+      if (run !== myRun || run.failed) return;
+      if (total) run.totalTasks = Math.max(run.totalTasks || 0, total);
       const dots = document.querySelector('#dots');
       if (!dots) return;
       if (!total) {
@@ -1573,11 +1748,37 @@ function openGame(id) {
         (_, i) => `<span class="dot ${i < done ? 'done' : ''} ${i === done ? 'now' : ''}"></span>`,
       ).join('');
     },
+    // Хүүхэд алдвал нэг амь хасагдана. Амь дуусвал тоглоом тэр дор нь дуусна.
+    miss() {
+      if (run !== myRun || run.failed) return;
+      run.mistakes += 1;
+      run.lives = Math.max(0, run.lives - 1);
+      paintLives();
+      const chip = app.querySelector('#livesChip');
+      if (chip) {
+        chip.classList.remove('lost');
+        void chip.offsetWidth;
+        chip.classList.add('lost');
+        chip.classList.toggle('empty', run.lives === 0);
+      }
+      if (run.lives === 0) {
+        run.failed = true;
+        stopSpeech();
+        setTimeout(() => {
+          if (run === myRun) renderFinish();
+        }, 900);
+      }
+    },
     speak,
     finish(result = {}) {
-      if (run !== myRun) return;
-      run.correct = result.correct ?? run.stars;
-      run.total = result.total ?? run.correct;
+      if (run !== myRun || run.failed) return;
+      const total = Number(result.total) || run.totalTasks || run.stars || 0;
+      // Амь алдаагүй бол бүтэн оноо. Алдсан бол алдсан амь бүрээс нэг оноо хасна.
+      run.correct =
+        run.mistakes === 0
+          ? total
+          : Math.max(0, total - run.mistakes);
+      run.total = total;
       renderFinish();
     },
     home: renderHome,
@@ -1599,9 +1800,18 @@ function renderFinish() {
   setWorld(null);
   const game = GAMES[run.id];
 
+  // Амь дуусч зогссон бол хийсэн зүйлээр нь оноо бодно.
+  if (run.failed) {
+    const total = run.totalTasks || Math.max(run.stars, 1);
+    run.total = total;
+    run.correct = Math.min(run.stars, total);
+  }
+
   progress.stars += run.stars;
   progress.plays[run.id] = (progress.plays[run.id] || 0) + 1;
   writeProgress();
+  view = 'finish';
+  syncAppMenu(true);
 
   const child = currentChild();
   const entry = {
@@ -1646,23 +1856,38 @@ function renderFinish() {
     });
   }
 
-  const stars = run.stars > 0 ? '⭐'.repeat(Math.min(run.stars, 5)) : '🌱';
+  const failed = Boolean(run.failed);
+  const stars = failed
+    ? '💔'
+    : run.stars > 0
+      ? '⭐'.repeat(Math.min(run.stars, 5))
+      : '🌱';
 
   app.innerHTML = `
     <div class="screen finish">
       <p class="finish-stars" aria-hidden="true">${stars}</p>
-      <img class="finish-mascot" src="/img/hero.jpg" alt="Баяртай Мишээл" />
-      <h1>Гайхалтай!</h1>
-      <p class="lede">${game.title} тоглоомоос ${run.stars} од цуглууллаа.</p>
+      <img class="finish-mascot" src="/img/hero.jpg" alt="Мишээл туулай" />
+      <h1>${failed ? 'Амь дууслаа' : 'Гайхалтай!'}</h1>
+      <p class="lede">${
+        failed
+          ? `${game.title} тоглоом амь дуусахад зогслоо. ${run.stars} од цуглууллаа.`
+          : `${game.title} тоглоомоос ${run.stars} од цуглууллаа.`
+      }</p>
+      ${run.total ? `<p class="finish-score">Оноо: ${run.correct}/${run.total}</p>` : ''}
       <div class="finish-actions">
         <button class="big-btn primary" type="button" data-again>Дахин тоглох</button>
         <button class="big-btn" type="button" data-home>Нүүр хуудас</button>
       </div>
     </div>`;
 
-  sfx('win');
-  speak('Гайхалтай! Баяр хүргэе.');
-  confetti();
+  if (failed) {
+    sfx('nope');
+    speak('Амь дууслаа. Дахин оролдоорой.');
+  } else {
+    sfx('win');
+    speak('Гайхалтай! Баяр хүргэе.');
+    confetti();
+  }
 
   app.querySelector('[data-again]').addEventListener('click', () => openGame(run.id));
   app.querySelector('[data-home]').addEventListener('click', renderHome);
@@ -1672,6 +1897,12 @@ watchAuth((user) => {
   const prev = account?.uid ?? null;
   const next = user?.uid ?? null;
   account = user;
+  // Гишүүнчлэлийг сэргээх: линкээр өмнө нь орсон бол тэмдгийг дахин бичнэ.
+  const ctx = readClassContext();
+  if (account?.uid && ctx?.token) {
+    void syncMembership({ teacherUid: ctx.teacherUid, token: ctx.token, className: ctx.className });
+  }
+  void flushPendingMembership();
   openLinkedInvite();
   if (prev === next) return;
   progress = readProgress();

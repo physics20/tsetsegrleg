@@ -1,13 +1,7 @@
 import { sfx, speak } from '../audio.js';
-import { pic } from '../illustrations.js';
-
-const PLACES = [
-  { id: 'forest', name: 'Ой', emoji: '🌳' },
-  { id: 'sea', name: 'Далай', emoji: '🌊' },
-  { id: 'steppe', name: 'Тал', emoji: '🏔️' },
-];
-
-const STICKERS = ['🐰', '🦊', '🐻', '🐟', '🐦', '🐴', '🦋', '🌷'];
+import { asset } from '../content/assets.js';
+import { PLACES } from '../content/build.js';
+import { SCENE_STICKERS as STICKERS } from '../content/legacy.js';
 
 export function startSceneBuilder(api) {
   let place = null;
@@ -21,16 +15,16 @@ export function startSceneBuilder(api) {
       <div class="prompt-row">
         <div class="prompt-copy">
           <p class="round-tag">Миний дүр зураг</p>
-          <p class="prompt">Хаана тоглох вэ? Газраа сонго.</p>
+          <p class="prompt">Хаана тоглох вэ? Газраа сонгоорой.</p>
         </div>
-        <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
+        <button class="icon-btn speak" type="button" data-say aria-label="Асуултыг дахин сонсох">🔊</button>
       </div>
 
       <div class="place-pick">
         ${PLACES.map(
           (p) => `
           <button class="choice" type="button" data-place="${p.id}" style="max-width:170px">
-            <span class="choice-img">${pic(p.emoji, { size: 1.8 })}</span>
+            <span class="choice-img"><img src="${asset(p.asset).src}" alt="${p.name}" draggable="false" /></span>
             <span class="choice-label">${p.name}</span>
           </button>`,
         ).join('')}
@@ -38,7 +32,7 @@ export function startSceneBuilder(api) {
     `);
 
     api.root.querySelector('[data-say]').addEventListener('click', () => {
-      speak('Хаана тоглох вэ? Газраа сонго.');
+      speak('Хаана тоглох вэ? Газраа сонгоорой.');
     });
 
     api.root.querySelectorAll('[data-place]').forEach((btn) => {
@@ -51,7 +45,7 @@ export function startSceneBuilder(api) {
       });
     });
 
-    speak('Хаана тоглох вэ? Газраа сонго.');
+    speak('Хаана тоглох вэ? Газраа сонгоорой.');
   }
 
   function drawScene() {
@@ -59,17 +53,19 @@ export function startSceneBuilder(api) {
       <div class="prompt-row">
         <div class="prompt-copy">
           <p class="round-tag">${place.name}</p>
-          <p class="prompt">Зургаа дарж амьтдаа байрлуул.</p>
+          <p class="prompt">Зургаа дарж амьтдаа байрлуулаарай.</p>
         </div>
-        <button class="icon-btn speak" type="button" data-say aria-label="Дахин сонсох">🔊</button>
+        <button class="icon-btn speak" type="button" data-say aria-label="Асуултыг дахин сонсох">🔊</button>
       </div>
 
-      <div class="builder-scene place-${place.id}" id="builder-scene"></div>
+      <div class="builder-scene" id="builder-scene" style="background-image:url('${asset(place.asset).src}')"></div>
 
       <div class="builder-tray" id="tray">
         ${STICKERS.map(
-          (s, i) => `
-          <button class="sticker-btn${i === 0 ? ' active' : ''}" type="button" data-sticker="${s}">${pic(s)}</button>`,
+          (id, i) => `
+          <button class="sticker-btn${i === 0 ? ' active' : ''}" type="button" data-sticker="${id}">
+            <img src="${asset(id).src}" alt="" draggable="false" />
+          </button>`,
         ).join('')}
       </div>
 
@@ -82,7 +78,7 @@ export function startSceneBuilder(api) {
     const done = api.root.querySelector('[data-done]');
 
     api.root.querySelector('[data-say]').addEventListener('click', () => {
-      speak('Зургаа дарж амьтдаа байрлуул.');
+      speak('Зургаа дарж амьтдаа байрлуулаарай.');
     });
 
     api.root.querySelectorAll('[data-sticker]').forEach((btn) => {
@@ -100,9 +96,11 @@ export function startSceneBuilder(api) {
       const x = ((e.clientX - rect.left) / rect.width) * 100;
       const y = ((e.clientY - rect.top) / rect.height) * 100;
 
-      const item = document.createElement('span');
+      const item = document.createElement('img');
       item.className = 'placed';
-      item.innerHTML = pic(sticker);
+      item.src = asset(sticker).src;
+      item.alt = '';
+      item.draggable = false;
       item.style.left = `${x}%`;
       item.style.top = `${y}%`;
       scene.appendChild(item);
@@ -112,19 +110,13 @@ export function startSceneBuilder(api) {
       sfx('ok');
       api.progress(Math.min(count + 1, 3), 3);
 
-      if (count >= 2) {
-        done.disabled = false;
-      }
-      if (count === 1) {
-        speak('Сайн байна! Дахин нэг амьтан нэмж болно.');
-      }
+      if (count >= 2) done.disabled = false;
+      if (count === 1) speak('Сайн байна! Дахин нэг амьтан нэмж болно.');
     });
 
-    done.addEventListener('click', () => {
-      api.finish({ correct: 3, total: 3 });
-    });
+    done.addEventListener('click', () => api.finish({ correct: 3, total: 3 }));
 
-    speak('Зургаа дарж амьтдаа байрлуул.');
+    speak('Зургаа дарж амьтдаа байрлуулаарай.');
   }
 
   drawPicking();

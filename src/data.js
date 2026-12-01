@@ -13,13 +13,13 @@ export const FEELING_ROUNDS = [
     tag: 'Царай таних',
     scene: '/img/bunny-happy.jpg',
     sceneAlt: 'Инээж буй Мишээл туулай',
-    prompt: 'Мишээл инээж байна. Энэ ямар царай вэ?',
+    prompt: 'Мишээл инээж байна. Энэ ямар царай болохыг хэлж өгөөч?',
     choices: [
       { ...FACES.happy, correct: true },
       { ...FACES.sad },
     ],
     success: 'Тийм ээ! Баяртай царай байна.',
-    retry: 'Дахин харья. Мишээл инээж байна уу, уйлж байна уу?',
+    retry: 'Дахин харья. Мишээл инээж байгаа эсэхийг анзаараарай.',
   },
   {
     id: 'f2',
@@ -27,7 +27,7 @@ export const FEELING_ROUNDS = [
     tag: 'Царай таних',
     scene: '/img/bunny-sad.jpg',
     sceneAlt: 'Гунигтай Мишээл туулай',
-    prompt: 'Мишээл уйлж байна. Энэ ямар царай вэ?',
+    prompt: 'Мишээл уйлж байна. Энэ ямар царай болохыг хэлж өгөөч?',
     choices: [
       { ...FACES.happy },
       { ...FACES.sad, correct: true },
@@ -41,14 +41,14 @@ export const FEELING_ROUNDS = [
     tag: 'Яагаад вэ?',
     scene: '/img/bunny-ball.jpg',
     sceneAlt: 'Бөмбөгөө алдсан Мишээл',
-    prompt: 'Мишээл бөмбөгөө алдчихлаа. Мишээл ямар байна вэ?',
+    prompt: 'Мишээл бөмбөгөө алдчихлаа. Мишээл ямар байгааг хэлж өгөөч?',
     choices: [
       { ...FACES.happy },
       { ...FACES.sad, correct: true },
       { ...FACES.angry },
     ],
     success: 'Зөв! Бөмбөгөө алдсан болохоор гунигтай байна.',
-    retry: 'Мишээл бөмбөгөө алдсан. Баяртай байж чадах уу?',
+    retry: 'Мишээл бөмбөгөө алдсан шүү. Ийм үед гунигтай байдаг.',
   },
   {
     id: 'f4',
@@ -56,14 +56,14 @@ export const FEELING_ROUNDS = [
     tag: 'Яагаад вэ?',
     scene: '/img/act-play.jpg',
     sceneAlt: 'Найзтайгаа тоглож буй Мишээл',
-    prompt: 'Мишээл найзтайгаа тоглож байна. Мишээл ямар байна вэ?',
+    prompt: 'Мишээл найзтайгаа тоглож байна. Мишээл ямар байгааг хэлж өгөөч?',
     choices: [
       { ...FACES.happy, correct: true },
       { ...FACES.sad },
       { ...FACES.angry },
     ],
     success: 'Тийм ээ! Найзтайгаа тоглоход баяртай байна.',
-    retry: 'Найзтайгаа хамт тоглож байгаа. Инээж байна уу?',
+    retry: 'Найзтайгаа хамт тоглож байгаа. Сайн хараад сонгоорой.',
   },
   {
     id: 'f5',
@@ -72,7 +72,7 @@ export const FEELING_ROUNDS = [
     multi: true,
     scene: '/img/friend-crying.jpg',
     sceneAlt: 'Уйлж буй бамбарууш',
-    prompt: 'Найз чинь уйлж байна. Чи юу хийх вэ? Зөвийг бүгдийг сонго.',
+    prompt: 'Найз чинь уйлж байна. Юу хийвэл сайн болохыг бодоод, зөвийг нь бүгдийг сонгоорой.',
     choices: [
       { id: 'hug', label: 'Тэврэх', img: '/img/act-hug.jpg', correct: true },
       { id: 'play', label: 'Хамт тоглох', img: '/img/act-play.jpg', correct: true },
@@ -88,7 +88,7 @@ export const MANNER_ROUNDS = [
     id: 'm1',
     scene: '/img/scene-broke.jpg',
     sceneAlt: 'Тоглоомыг эвдчихсэн дүр зураг',
-    prompt: 'Нэг хүүхэд нөгөөгийнхөө тоглоомыг эвдчихлээ. Одоо юу гэж хэлэх вэ?',
+    prompt: 'Нэг хүүхэд нөгөөгийнхөө тоглоомыг эвдчихлээ. Одоо юу гэж хэлэхээ сонгоорой.',
     teach: 'Уучлаарай',
     choices: [
       { id: 'thanks', label: 'Баярлалаа', img: '/img/icon-thanks.jpg', correct: false },
@@ -101,7 +101,7 @@ export const MANNER_ROUNDS = [
     id: 'm2',
     scene: '/img/scene-gift.jpg',
     sceneAlt: 'Бэлэг өгч буй дүр зураг',
-    prompt: 'Найз чинь чамд бэлэг өглөө. Одоо юу гэж хэлэх вэ?',
+    prompt: 'Найз чинь чамд бэлэг өглөө. Одоо юу гэж хэлэхээ сонгоорой.',
     teach: 'Баярлалаа',
     choices: [
       { id: 'thanks', label: 'Баярлалаа', img: '/img/icon-thanks.jpg', correct: true },

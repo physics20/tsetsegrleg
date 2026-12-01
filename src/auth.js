@@ -8,7 +8,7 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-import { app, saveAccount } from './firebase.js';
+import { app, loadProfile, saveAccount } from './firebase.js';
 
 export const auth = app ? getAuth(app) : null;
 
@@ -47,12 +47,31 @@ function mapUser(user) {
   };
 }
 
+// Хуудас нээхэд ч үүлэн профайлаас дүрийг сэргээнэ — багш «эцэг эх» болж
+// хувирахгүй, тухайн төхөөрөмж дээр ангийн жагсаалт зөв ачаалагдана.
 export function watchAuth(cb) {
   if (!auth) {
     cb(null);
     return () => {};
   }
-  return onAuthStateChanged(auth, (user) => cb(user ? mapUser(user) : null));
+  return onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      cb(null);
+      return;
+    }
+    const account = mapUser(user);
+    try {
+      const remote = await loadProfile(user.uid);
+      if (remote?.role) {
+        rememberRole(user.uid, remote.role);
+        account.role = remote.role;
+      }
+      if (!user.displayName && remote?.name) account.name = remote.name;
+    } catch {
+      /* үүл хаалттай — локал дүр хэвээр */
+    }
+    cb(account);
+  });
 }
 
 export async function signUpAccount({ name, role, email, password }) {
@@ -75,6 +94,16 @@ export async function signInAccount({ email, password }) {
   if (!auth) throw new Error('auth/unavailable');
   const cred = await signInWithEmailAndPassword(auth, email, password);
   const account = mapUser(cred.user);
+
+  // Үүлэн профайлаас дүрийг сэргээнэ — өөр төхөөрөмж дээр нэвтрэхэд ч
+  // багш «эцэг эх» болж хувирахгүй. Үүл хаалттай бол локал дүр хэвээр.
+  const remote = await loadProfile(cred.user.uid);
+  if (remote?.role) {
+    rememberRole(cred.user.uid, remote.role);
+    account.role = remote.role;
+  }
+  if (!cred.user.displayName && remote?.name) account.name = remote.name;
+
   saveAccount(account.uid, {
     name: account.name,
     role: account.role,

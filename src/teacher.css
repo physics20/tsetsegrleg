@@ -61,6 +61,46 @@
   color: #fff;
 }
 
+/* «Миний тоглоом» ба «Дасгал» — нэг табы доторх хоёр хэсэг. */
+.library-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #f6efe3;
+  border: 2px solid #eadfce;
+}
+
+.library-tab {
+  flex: 1;
+  padding: 9px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #6c5b7a;
+  cursor: pointer;
+}
+
+.library-tab.active {
+  background: #fff;
+  color: #33294a;
+  box-shadow: 0 2px 8px rgba(63, 47, 20, 0.12);
+}
+
+.library-tab:focus-visible {
+  outline: 2px solid #ffb43e;
+  outline-offset: 2px;
+}
+
+.library-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .teacher-notice {
   margin: 0;
   min-height: 1em;
@@ -205,12 +245,6 @@
   color: #226b3f;
 }
 
-.t-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
 .t-option {
   display: flex;
   align-items: center;
@@ -343,8 +377,298 @@
   text-align: center;
 }
 
+
+/* «Дасгал» таб — зурагтай асуултын засварлагч (мобайл 390px) */
+.ex-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ex-round {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #fffdf7;
+  border: 2px solid #f1e6d6;
+}
+
+.ex-round-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ex-round-head .t-hint {
+  margin-left: auto;
+}
+
+.ex-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #fdf7ec;
+  border: 2px solid #f0e4d3;
+}
+
+.ex-option .ex-label {
+  flex: 1;
+  min-width: 130px;
+}
+
+.ex-radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #6c5b7a;
+}
+
+.ex-radio input {
+  width: 20px;
+  height: 20px;
+  accent-color: #59b57a;
+}
+
+.ex-empty-thumb {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  border: 2px dashed #e3d3bd;
+  color: #b3a08a;
+}
+
+.teacher-body .big-btn[disabled] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 @media (max-width: 520px) {
-  .t-options {
-    grid-template-columns: 1fr;
+  .ex-round-head .t-hint {
+    margin-left: 0;
+  }
+
+  .ex-option .ex-label {
+    flex-basis: 100%;
+    order: 5;
   }
 }
+
+/* Дасгалын төрөл сонгох */
+.ex-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.ex-type-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 2px solid #f0e4d3;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ex-type-option:not([disabled]):hover {
+  border-color: #7fc79a;
+  background: #f7fdf9;
+}
+
+.ex-type-option.soon {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ex-type-art {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f7efe2;
+}
+
+.ex-type-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ex-type-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ex-type-body strong {
+  font-size: 0.95rem;
+}
+
+.ex-type-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #efe6d6;
+  color: #7a6a55;
+  font-size: 0.65rem;
+  font-weight: 900;
+}
+
+/* Автомат шалгалт ба «ХАРАХ» урьдчилан харах */
+.ex-check.ok {
+  border-color: #bfe8cd;
+  background: #f6fdf8;
+}
+
+.ex-errors {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #a5361f;
+}
+
+.ex-preview .ex-preview-card {
+  width: min(560px, 100%);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.ex-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-preview-head .t-hint {
+  margin-left: auto;
+}
+
+.ex-preview-dots {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ex-preview-stage {
+  overflow: auto;
+  min-height: 220px;
+}
+
+.ex-preview-finish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+/* Дасгалын жагсаалт */
+.ex-item {
+  flex-wrap: wrap;
+}
+
+.ex-item .t-item-main {
+  flex: 1;
+  min-width: 140px;
+}
+
+.ex-new {
+  margin-left: auto;
+}
+
+/* Локал сангийн багтаамжийн анхааруулга */
+.ex-storage {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ex-storage.warn {
+  background: #fff5de;
+  color: #8a5a00;
+  border: 1px solid #f0d79a;
+}
+
+.ex-storage.danger {
+  background: #fdecec;
+  color: #a5361f;
+  border: 1px solid #f0b8b2;
+}
+
+/* Дасгал: Холбох — хос засварлагч */
+.ex-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px;
+  border-radius: 14px;
+  background: #fdf7ec;
+  border: 2px solid #f0e4d3;
+}
+
+.ex-pair-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  min-width: 130px;
+}
+
+.ex-pair-side .ex-label {
+  width: 100%;
+}
+
+.ex-pair-link {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #59b57a;
+}
+
+/* ---------- Дасгал: Дараалал (sequence) маягт ---------- */
+.ex-steps { display: grid; gap: 10px; }
+.ex-step { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; border: 1px solid #e0e6f0; border-radius: 12px; padding: 10px; background: #fff; }
+.ex-step-body { display: grid; gap: 6px; }
+.ex-step-move { display: flex; flex-direction: column; gap: 4px; }

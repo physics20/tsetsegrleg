@@ -1,3 +1,4 @@
+import { asset } from '../content/assets.js';
 import { startFeelings } from './feelings.js';
 import { startManners } from './manners.js';
 import { startHidden } from './hidden.js';
@@ -15,6 +16,7 @@ import { startShapes } from './shapes.js';
 import { startColoring } from './coloring.js';
 import { startSceneBuilder } from './scenebuilder.js';
 import { startStoryBuilder } from './storybuilder.js';
+import { BUILTIN_GAMES, builtinDocs } from '../engine/builtin.js';
 
 export const GAMES = {
   feelings: {
@@ -36,8 +38,9 @@ export const GAMES = {
   hidden: {
     id: 'hidden',
     title: 'Нуугдсан эрдэнэ',
-    meta: 'Байрлал · дээр, доор, хажууд',
+    meta: 'Байрлал · ард, дээр',
     emoji: '🔍',
+    art: asset('cut/tree').src,
     start: startHidden,
   },
   flashlight: {
@@ -45,6 +48,7 @@ export const GAMES = {
     title: 'Гэрлээр хайх',
     meta: 'Үсэг, дүрс таних',
     emoji: '🔦',
+    art: asset('game/flashlight').src,
     start: startFlashlight,
   },
   differences: {
@@ -52,6 +56,7 @@ export const GAMES = {
     title: 'Ялгаатайг ол',
     meta: 'Анхаарал · 3 ялгаа',
     emoji: '🧐',
+    art: asset('game/differences').src,
     start: startDifferences,
   },
   farm: {
@@ -59,6 +64,7 @@ export const GAMES = {
     title: 'Миний ферм',
     meta: 'Амьтан, хоол, тоолол',
     emoji: '🚜',
+    art: asset('game/farm').src,
     start: startFarm,
   },
   market: {
@@ -66,6 +72,7 @@ export const GAMES = {
     title: 'Зах дээр ярилцъя',
     meta: 'Мэргэжил, хүнс, тоо',
     emoji: '🧺',
+    art: asset('game/market').src,
     start: startMarket,
   },
   ger: {
@@ -73,6 +80,7 @@ export const GAMES = {
     title: 'Гэр барья',
     meta: 'Монгол ахуй · дараалал',
     emoji: '🏕️',
+    art: asset('game/ger').src,
     start: startGer,
   },
   soundmatch: {
@@ -80,6 +88,7 @@ export const GAMES = {
     title: 'Дууг таа',
     meta: 'Дуу таних · 4 амьтан',
     emoji: '👂',
+    art: asset('game/soundmatch').src,
     start: startSoundMatch,
   },
   firstletter: {
@@ -87,6 +96,7 @@ export const GAMES = {
     title: 'Эхний авиаг ол',
     meta: 'Үсэг · эхний авиа',
     emoji: '🔤',
+    art: asset('game/firstletter').src,
     start: startFirstLetter,
   },
   story: {
@@ -94,6 +104,7 @@ export const GAMES = {
     title: 'Үлгэр сонсоод дүр сонго',
     meta: 'Ойлгож, дүр сонгох',
     emoji: '📖',
+    art: asset('game/story').src,
     start: startStory,
   },
   memory: {
@@ -101,6 +112,7 @@ export const GAMES = {
     title: 'Хос олох',
     meta: 'Ой тогтоолт · 4–6 хос',
     emoji: '🃏',
+    art: asset('game/memory').src,
     start: startMemory,
   },
   pattern: {
@@ -108,6 +120,7 @@ export const GAMES = {
     title: 'Дараагийнх нь юу вэ?',
     meta: 'Хэв маяг, дараалал',
     emoji: '🔴',
+    art: asset('game/pattern').src,
     start: startPattern,
   },
   shapes: {
@@ -115,6 +128,7 @@ export const GAMES = {
     title: 'Хэлбэрт тохируул',
     meta: 'Дүрс, хэмжээ',
     emoji: '🔺',
+    art: asset('game/shapes').src,
     start: startShapes,
   },
   coloring: {
@@ -122,6 +136,7 @@ export const GAMES = {
     title: 'Өнгө оруулъя',
     meta: 'Өнгө, будалт',
     emoji: '🎨',
+    art: asset('game/coloring').src,
     start: startColoring,
   },
   scenebuilder: {
@@ -129,6 +144,7 @@ export const GAMES = {
     title: 'Миний дүр зураг',
     meta: 'Ой, далай, тал',
     emoji: '🏞️',
+    art: asset('game/scenebuilder').src,
     start: startSceneBuilder,
   },
   storybuilder: {
@@ -136,9 +152,16 @@ export const GAMES = {
     title: 'Өөрийн үлгэрээ бүтээ',
     meta: 'Дүр, газар, үйл явдал',
     emoji: '✨',
+    art: asset('game/storybuilder').src,
     start: startStoryBuilder,
   },
 };
+
+// Бэлэн тоглоом бүрийн хөдөлгүүрийн (T1–T7) баримтууд — ижил id-аар холбогдоно.
+export { BUILTIN_GAMES };
+export const ENGINE_GAMES = Object.fromEntries(
+  BUILTIN_GAMES.map((game) => [game.id, { template: game.template, docs: builtinDocs(game.id) }]),
+);
 
 export const CATEGORIES = [
   { title: 'Сэтгэл ба сайхан үг', games: ['feelings', 'manners'] },

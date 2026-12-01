@@ -52,7 +52,9 @@ export async function saveSession({ uid, childId, childName, game, title, stars,
       childName: childName ?? null,
       game,
       title,
-      stars,
+      // Realtime Database-ийн дүрэм stars-ыг 0..3 гэж хязгаарладаг тул үүлэнд
+      // бичихдээ багтаана; локал дүн бүтнээрээ хадгалагдана.
+      stars: Math.max(0, Math.min(3, Number(stars) || 0)),
       correct,
       total,
       at: new Date().toISOString(),
@@ -312,6 +314,23 @@ export async function loadCreatures(uid) {
   }
 }
 
+// Акаунтын профайл (үүлэнд) — шинэ төхөөрөмж дээр дүрээ сэргээхэд.
+export async function loadProfile(uid) {
+  if (!db || !uid) return null;
+  try {
+    const snap = await get(ref(db, `misheel/users/${uid}/profile`));
+    const value = snap.val();
+    if (!value) return null;
+    return {
+      name: String(value.name ?? '').slice(0, 40),
+      role: value.role === 'teacher' ? 'teacher' : 'parent',
+    };
+  } catch (err) {
+    console.warn('Профайлыг татаж чадсангүй:', err?.code ?? err?.message ?? err);
+    return null;
+  }
+}
+
 /* ---------------- Багшийн самбарын өгөгдөл ---------------- */
 
 // classes/<багш>/<bucket> — даалгавар, асуулт, урилга, зураг батлах.
@@ -338,6 +357,18 @@ export async function loadClassItems(teacherUid, bucket) {
   } catch (err) {
     console.warn(`classes/${bucket} татаж чадсангүй:`, err?.code ?? err?.message ?? err);
     return null;
+  }
+}
+
+// Тодорхой id-аар бичих (шинэчилэх) — дасгалын бичлэгийг тогтвортой id-тай байлгана.
+export async function setClassItem(teacherUid, bucket, id, item) {
+  if (!db || !teacherUid || !bucket || !id) return false;
+  try {
+    await set(ref(db, `misheel/classes/${teacherUid}/${bucket}/${id}`), item);
+    return true;
+  } catch (err) {
+    console.warn('Багшийн өгөгдөл хадгалсангүй:', err?.code ?? err?.message ?? err);
+    return false;
   }
 }
 

@@ -1,6 +1,11 @@
 import QRCode from 'qrcode';
-import { speak, stopSpeech } from './audio.js';
+import { stopSpeech } from './audio.js';
 import { buildInviteLink, getClassMembers, getClassSessions } from './classlink.js';
+import { ensureClassToken, formatToken, readCachedToken } from './membership.js';
+import { registerCustomGame } from './customquiz.js';
+import { createExerciseEditor } from './exercise-editor.js';
+import { cloudAssets, hydrateExercise, hydrateLocalExercises } from './exercise-assets.js';
+import { readStoredExercises } from './exercises.js';
 import {
   loadClassItems,
   pushClassItem,
@@ -17,6 +22,28 @@ function esc(value) {
     /[&<>"']/g,
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
   );
+}
+
+// Зургийг жижигрүүлж data URL болгоно (үүлэнд багтаахын тулд).
+function readImageScaled(file, maxSide = 480, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 function cacheKey(uid, bucket) {
@@ -39,17 +66,6 @@ function writeCache(uid, bucket, list) {
   } catch {
     /* storage дүүрсэн */
   }
-}
-
-function classCode(uid) {
-  let hash = 0x811c9dc5;
-  const text = String(uid || 'misheel');
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  const raw = (hash >>> 0).toString(36).toUpperCase().padStart(7, '0').slice(0, 6);
-  return `${raw.slice(0, 3)}-${raw.slice(3)}`;
 }
 
 function accuracyColor(percent, total) {
@@ -102,20 +118,24 @@ export function openTeacherPanel({
   addChild = () => null,
   updateChild = () => {},
   removeChild = () => {},
+  playGame = null,
+  initialTab = 'students',
   onClose = () => {},
 }) {
   const uid = account?.uid;
   if (!uid) return;
 
   const className = readLocalClassName();
-  const code = classCode(uid);
-  const link = buildInviteLink({ uid, name: account.name, className });
+  let code = formatToken(readCachedToken(uid));
+  let link = buildInviteLink({ uid, name: account.name, className });
 
-  let tab = 'students';
+  // «Миний тоглоом» ба «Дасгал» нэг «library» таб дотор хоёр хэсэг.
+  let libraryTab = initialTab === 'exercises' ? 'exercises' : 'games';
+  let tab =
+    initialTab === 'games' || initialTab === 'exercises' ? 'library' : initialTab || 'students';
   let busy = true;
   let notice = '';
   let avatarPick = '🐰';
-  let questionImage = '';
   let assignments = [];
   let questions = [];
   let invites = [];
@@ -125,6 +145,23 @@ export function openTeacherPanel({
   let selectedGames = new Set();
   let assignTarget = 'class';
   let childStats = new Map();
+
+  // Багшийн өөрөө зохиосон сорил тоглоомууд ба шинэ тоглоомын ноорог.
+  let quizzes = [];
+  let exercises = [];
+  let editingId = '';
+  const draftQuiz = { title: '', emoji: '🎯', questions: [] };
+  const draftQ = {
+    text: '',
+    image: '',
+    type: 'text',
+    options: [
+      { text: '', image: '' },
+      { text: '', image: '' },
+      { text: '', image: '' },
+    ],
+    correct: 0,
+  };
 
   const sheet = document.createElement('div');
   sheet.className = 'sheet teacher-sheet';
@@ -139,14 +176,14 @@ export function openTeacherPanel({
       </div>
       <div class="teacher-code">
         <span>Ангийн код</span>
-        <code>${esc(code)}</code>
+        <code data-t-code>${esc(code || '…')}</code>
         <button class="link-btn" type="button" data-t-copy-code>Хуулах</button>
       </div>
       <div class="teacher-tabs" role="tablist">
         ${[
           ['students', '🧒', 'Сурагчид'],
           ['assign', '🎯', 'Даалгавар'],
-          ['questions', '✍️', 'Асуулт'],
+          ['library', '🎮', 'Миний тоглоом, дасгал'],
           ['report', '📊', 'Тайлан'],
           ['approve', '🖼️', 'Батлах'],
           ['parents', '✉️', 'Эцэг эх'],
@@ -169,6 +206,10 @@ export function openTeacherPanel({
     notice = message;
     noticeEl.textContent = message;
   };
+
+  // «Дасгал» хэсэг — зөвхөн «Зурагтай асуулт» засварлагч. Ноорог нь самбар
+  // нээлттэй байх хугацаанд хадгалагдаж, хэсэг солиход алдагдахгүй.
+  const exerciseEditor = createExerciseEditor({ say, esc, uid });
 
   function readLocalClassName() {
     try {
@@ -198,6 +239,16 @@ export function openTeacherPanel({
       }, 1500);
     });
   });
+
+  ensureClassToken(uid, className)
+    .then((token) => {
+      if (!token) return;
+      code = formatToken(token);
+      link = buildInviteLink({ uid, name: account.name, className, token });
+      const codeEl = sheet.querySelector('[data-t-code]');
+      if (codeEl) codeEl.textContent = code;
+    })
+    .catch(() => {});
 
   sheet.querySelectorAll('[data-t-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -407,113 +458,384 @@ export function openTeacherPanel({
     });
   }
 
-  function renderQuestions() {
+  function renderLibrary() {
     body.innerHTML = `
-      <form class="t-card" data-t-question-form>
-        <h3>Өөрийн асуулт үүсгэх</h3>
-        <p class="t-hint">Зураг + дуу + зөв хариулт. Асуулт ангийн санд хадгалагдана.</p>
-        <div class="t-row">
-          <input class="name-input" name="text" maxlength="80" placeholder="Асуулт (жишээ: Энэ юу вэ?)" />
-        </div>
-        <div class="t-options">
-          ${[0, 1, 2, 3]
-            .map(
-              (i) => `<label class="t-option"><input type="radio" name="correct" value="${i}"${i === 0 ? ' checked' : ''} />
-              <input class="name-input" name="opt${i}" maxlength="24" placeholder="Хариулт ${i + 1}" /></label>`,
-            )
-            .join('')}
-        </div>
-        <div class="t-row">
-          <input class="name-input" name="audio" maxlength="120" placeholder="Дуугаар унших текст (заавал биш)" />
-        </div>
-        <div class="t-row">
-          <label class="big-btn t-file">🖼 Зураг сонгох<input type="file" accept="image/*" hidden data-q-image /></label>
-          <span class="t-thumb" data-q-thumb></span>
-        </div>
-        <button class="big-btn primary" type="submit">＋ Асуулт нэмэх</button>
-      </form>
+      <div class="library-tabs" role="tablist" aria-label="Миний тоглоом ба дасгал">
+        <button class="library-tab${libraryTab === 'games' ? ' active' : ''}" type="button" role="tab"
+          aria-selected="${libraryTab === 'games'}" data-lib-tab="games">🎮 Миний тоглоом</button>
+        <button class="library-tab${libraryTab === 'exercises' ? ' active' : ''}" type="button" role="tab"
+          aria-selected="${libraryTab === 'exercises'}" data-lib-tab="exercises">🧩 Дасгал</button>
+      </div>
+      <div class="library-stage" data-lib-stage role="tabpanel"></div>`;
 
+    body.querySelectorAll('[data-lib-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.libTab === 'exercises' ? 'exercises' : 'games';
+        if (next === libraryTab) return;
+        libraryTab = next;
+        renderLibrary();
+      });
+    });
+
+    const stage = body.querySelector('[data-lib-stage]');
+    if (libraryTab === 'exercises') exerciseEditor.render(stage);
+    else renderGames(stage);
+  }
+
+  // `target` нь «Миний тоглоом, дасгал» доторх stage; эсвэл бүх самбарын body.
+  function renderGames(target = body) {
+    const body = target;
+    const letters = ['🔤', '📷'];
+    body.innerHTML = `
       <div class="t-card">
-        <h3>Миний асуултууд (${questions.length})</h3>
+        <h3>Миний тоглоомууд (${quizzes.length})</h3>
+        <p class="t-hint">Өөрийн асуултаас сорил тоглоом бүтээгээд ангийн хүүхдүүд тоглоно.</p>
         ${
-          questions.length
-            ? `<div class="t-list">${questions
+          quizzes.length
+            ? `<div class="t-list">${quizzes
                 .map(
                   (q) => `
+              <div class="t-item">
+                <span class="t-item-emoji">${esc(q.emoji || '🎯')}</span>
+                <span class="t-item-main">
+                  <strong>${esc(q.title)}</strong>
+                  <small>${(q.questions || []).length} асуулт${q.at ? ` · ${esc(String(q.at).slice(0, 10))}` : ''}</small>
+                </span>
+                <button class="big-btn t-mini" type="button" data-quiz-play="${esc(q.id)}">▶ Тоглох</button>
+                <button class="icon-btn" type="button" data-quiz-edit="${esc(q.id)}" aria-label="Засах">✏️</button>
+                <button class="icon-btn danger" type="button" data-quiz-del="${esc(q.id)}" aria-label="Устгах">🗑</button>
+              </div>`,
+                )
+                .join('')}</div>`
+            : '<p class="empty-line">Одоогоор тоглоом байхгүй. Доорх формоор эхний сорилоо бүтээгээрэй.</p>'
+        }
+      </div>
+
+      <div class="t-card">
+        <h3>${editingId ? 'Тоглоом засах' : 'Шинэ тоглоом'}</h3>
+        <p class="t-hint">Нэр, дүрсээ сонгоод асуултаа нэмнэ. Асуулт бүрт хариулт нь зураг эсвэл текст байж болно.</p>
+        <div class="t-row">
+          <input class="name-input" name="title" maxlength="40" value="${esc(draftQuiz.title)}" placeholder="Тоглоомын нэр (жишээ: Миний амьтад)" />
+          <select class="name-input t-age" name="emoji" aria-label="Дүрс">
+            ${['🎯', '🐰', '🍎', '🔤', '🌳', '🚜']
+              .map((em) => `<option value="${em}"${em === draftQuiz.emoji ? ' selected' : ''}>${em}</option>`)
+              .join('')}
+          </select>
+        </div>
+
+        <h4 class="t-sub">Асуулт нэмэх</h4>
+        <div class="t-row">
+          <input class="name-input" maxlength="60" value="${esc(draftQ.text)}" placeholder="Асуулт (жишээ: Энэ ямар амьтан бэ?)" data-dq-text />
+        </div>
+        <div class="t-row">
+          <label class="big-btn t-file">🖼 Асуултын зураг (заавал биш)<input type="file" accept="image/*" hidden data-dq-image /></label>
+          <span class="t-thumb" data-dq-thumb>${draftQ.image ? `<img src="${esc(draftQ.image)}" alt="" />` : ''}</span>
+        </div>
+        <div class="t-row">
+          <label class="t-option"><input type="radio" name="dqtype" value="text"${draftQ.type === 'text' ? ' checked' : ''} /> 🔤 Текстэн хариулт</label>
+          <label class="t-option"><input type="radio" name="dqtype" value="image"${draftQ.type === 'image' ? ' checked' : ''} /> 📷 Зурган хариулт</label>
+        </div>
+        ${draftQ.options
+          .map((opt, i) =>
+            draftQ.type === 'image'
+              ? `<div class="t-row">
+                   <label class="t-option"><input type="radio" name="dqcorrect" value="${i}"${i === draftQ.correct ? ' checked' : ''} /> ${i + 1}</label>
+                   <label class="big-btn t-file">${letters[1]} Зураг<input type="file" accept="image/*" hidden data-dq-opt="${i}" /></label>
+                   <span class="t-thumb" data-dq-opt-thumb="${i}">${opt.image ? `<img src="${esc(opt.image)}" alt="" />` : ''}</span>
+                 </div>`
+              : `<div class="t-row">
+                   <label class="t-option"><input type="radio" name="dqcorrect" value="${i}"${i === draftQ.correct ? ' checked' : ''} /> ${i + 1}</label>
+                   <input class="name-input" maxlength="24" value="${esc(opt.text)}" placeholder="Хариулт ${i + 1}" data-dq-opt-text="${i}" />
+                 </div>`,
+          )
+          .join('')}
+        <div class="t-row t-row-end">
+          <button class="big-btn" type="button" data-dq-add>＋ Асуулт нэмэх</button>
+        </div>
+
+        <h4 class="t-sub">Энэ тоглоомын асуултууд (${draftQuiz.questions.length})</h4>
+        ${
+          draftQuiz.questions.length
+            ? `<div class="t-list">${draftQuiz.questions
+                .map(
+                  (q, i) => `
               <div class="t-item">
                 ${q.image ? `<img class="t-thumb-img" src="${esc(q.image)}" alt="" />` : '<span class="t-item-emoji">✍️</span>'}
                 <span class="t-item-main">
                   <strong>${esc(q.text)}</strong>
-                  <small>Зөв: ${esc((q.options || [])[Number(q.correct) || 0] || '—')}</small>
+                  <small>${q.type === 'image' ? 'Зурган хариулт' : 'Текстэн хариулт'} · ${(q.options || []).length} сонголт</small>
                 </span>
-                <button class="icon-btn" type="button" data-q-say="${esc(q.id)}" aria-label="Сонсох">🔊</button>
-                <button class="icon-btn danger" type="button" data-q-del="${esc(q.id)}" aria-label="Устгах">🗑</button>
+                <button class="icon-btn danger" type="button" data-dq-del="${i}" aria-label="Устгах">🗑</button>
               </div>`,
                 )
                 .join('')}</div>`
-            : '<p class="empty-line">Асуулт байхгүй. Дээрх формоор эхний асуултаа үүсгэнэ үү.</p>'
+            : '<p class="empty-line">Асуулт нэмээгүй байна.</p>'
         }
+
+        ${
+          questions.length
+            ? `<p class="t-hint">Бэлэн асуултаас нэмэх:</p>
+               <div class="t-games">${questions
+                 .map(
+                   (q) => `<button class="t-game" type="button" data-q-pick="${esc(q.id)}"><span>➕</span>${esc(q.text)}</button>`,
+                 )
+                 .join('')}</div>`
+            : ''
+        }
+
+        <div class="t-row t-row-end">
+          ${editingId ? '<button class="big-btn" type="button" data-quiz-cancel>✖ Болих</button>' : ''}
+          <button class="big-btn primary" type="button" data-quiz-save>${
+            editingId ? '💾 Өөрчлөлт хадгалах' : '💾 Тоглоом хадгалах'
+          }</button>
+        </div>
       </div>`;
 
-    body.querySelector('[data-q-image]').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const scale = Math.min(1, 480 / Math.max(img.width, img.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          questionImage = canvas.toDataURL('image/jpeg', 0.72);
-          const thumb = body.querySelector('[data-q-thumb]');
-          if (thumb) thumb.innerHTML = `<img src="${esc(questionImage)}" alt="" />`;
-        };
-        img.src = String(reader.result || '');
-      };
-      reader.readAsDataURL(file);
+    body.querySelector('[name="title"]').addEventListener('input', (e) => {
+      draftQuiz.title = e.target.value;
     });
-
-    body.querySelector('[data-t-question-form]').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const form = e.currentTarget;
-      const data = new FormData(form);
-      const text = String(data.get('text') || '').trim().slice(0, 80);
-      const options = [0, 1, 2, 3].map((i) => String(data.get(`opt${i}`) || '').trim().slice(0, 24));
-      if (!text || options.some((o) => !o)) {
-        say('Асуулт баарыг бүгдийг бөглөнө үү.');
-        return;
-      }
-      const item = {
-        text,
-        options,
-        correct: Number(data.get('correct')) || 0,
-        audio: String(data.get('audio') || '').trim().slice(0, 120) || text,
-        image: questionImage,
-        at: new Date().toISOString(),
-      };
-      const id = (await pushClassItem(uid, 'questions', item)) || `q${Date.now()}`;
-      questions = [{ ...item, id }, ...questions];
-      writeCache(uid, 'questions', questions);
-      questionImage = '';
-      say('Асуулт нэмэгдлээ.');
-      renderQuestions();
+    body.querySelector('[name="emoji"]').addEventListener('change', (e) => {
+      draftQuiz.emoji = e.target.value;
     });
-
-    body.querySelectorAll('[data-q-say]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const q = questions.find((item) => item.id === btn.dataset.qSay);
-        if (q) speak(q.audio || q.text);
+    body.querySelector('[data-dq-text]').addEventListener('input', (e) => {
+      draftQ.text = e.target.value;
+    });
+    body.querySelectorAll('[name="dqtype"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        draftQ.type = el.value;
+        draftQ.correct = 0;
+        renderGames(body);
       });
     });
-    body.querySelectorAll('[data-q-del]').forEach((btn) => {
+    body.querySelectorAll('[name="dqcorrect"]').forEach((el) => {
+      el.addEventListener('change', () => {
+        draftQ.correct = Number(el.value) || 0;
+      });
+    });
+    body.querySelectorAll('[data-dq-opt-text]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const slot = draftQ.options[Number(el.dataset.dqOptText)];
+        if (slot) slot.text = el.value;
+      });
+    });
+    body.querySelector('[data-dq-image]').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        draftQ.image = await readImageScaled(file, 480);
+        renderGames(body);
+      } catch {
+        say('Зургийг уншиж чадсангүй.');
+      }
+    });
+    body.querySelectorAll('[data-dq-opt]').forEach((el) => {
+      el.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const slot = draftQ.options[Number(el.dataset.dqOpt)];
+          if (!slot) return;
+          slot.image = await readImageScaled(file, 320);
+          renderGames(body);
+        } catch {
+          say('Зургийг уншиж чадсангүй.');
+        }
+      });
+    });
+
+    body.querySelector('[data-dq-add]').addEventListener('click', () => {
+      const text = String(draftQ.text || '').trim().slice(0, 60);
+      if (!text) {
+        say('Эхлээд асуултын текстийг бичнэ үү.');
+        return;
+      }
+      const kept = [];
+      for (const opt of draftQ.options) {
+        const value = draftQ.type === 'image' ? String(opt.image || '') : String(opt.text || '').trim().slice(0, 24);
+        if (!value) break;
+        kept.push(draftQ.type === 'image' ? { image: value } : { text: value });
+      }
+      if (kept.length < 2) {
+        say(
+          draftQ.type === 'image'
+            ? 'Эхний 2 зурган хариултаа сонгоно уу.'
+            : 'Эхний 2 хариултаа бичнэ үү.',
+        );
+        return;
+      }
+      draftQuiz.questions.push({
+        text,
+        image: String(draftQ.image || ''),
+        type: draftQ.type,
+        options: kept,
+        correct: Math.min(Number(draftQ.correct) || 0, kept.length - 1),
+      });
+      draftQ.text = '';
+      draftQ.image = '';
+      draftQ.type = 'text';
+      draftQ.correct = 0;
+      draftQ.options = [
+        { text: '', image: '' },
+        { text: '', image: '' },
+        { text: '', image: '' },
+      ];
+      say('Асуулт тоглоомд нэмэгдлээ.');
+      renderGames(body);
+    });
+
+    body.querySelectorAll('[data-dq-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        draftQuiz.questions.splice(Number(btn.dataset.dqDel), 1);
+        renderGames(body);
+      });
+    });
+
+    body.querySelectorAll('[data-q-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const q = questions.find((item) => item.id === btn.dataset.qPick);
+        if (!q) return;
+        const options = (Array.isArray(q.options) ? q.options : [])
+          .map((t) => String(t || '').trim().slice(0, 24))
+          .filter(Boolean)
+          .map((t) => ({ text: t }));
+        if (options.length < 2) {
+          say('Энэ асуултад хариулт хүрэлцэхгүй байна.');
+          return;
+        }
+        draftQuiz.questions.push({
+          text: String(q.text || '').slice(0, 60),
+          image: String(q.image || ''),
+          type: 'text',
+          options,
+          correct: Math.min(Number(q.correct) || 0, options.length - 1),
+        });
+        say('Сангаас нэмэгдлээ.');
+        renderGames(body);
+      });
+    });
+
+    body.querySelectorAll('[data-quiz-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const quiz = quizzes.find((q) => q.id === btn.dataset.quizEdit);
+        if (!quiz) return;
+        editingId = quiz.id;
+        draftQuiz.title = quiz.title || '';
+        draftQuiz.emoji = quiz.emoji || '🎯';
+        draftQuiz.questions = (quiz.questions || []).map((q) => {
+          const options = (Array.isArray(q.options) ? q.options : []).map((o) => ({
+            text: String(o?.text || ''),
+            image: String(o?.image || ''),
+          }));
+          return {
+            text: String(q.text || ''),
+            image: String(q.image || ''),
+            type: q.type === 'image' ? 'image' : 'text',
+            options: options.length ? options : [{ text: '', image: '' }, { text: '', image: '' }],
+            correct: Number(q.correct) || 0,
+          };
+        });
+        draftQ.text = '';
+        draftQ.image = '';
+        draftQ.type = 'text';
+        draftQ.correct = 0;
+        say(`«${quiz.title}» засаж байна.`);
+        renderGames(body);
+        body.querySelector('[data-quiz-save]')?.closest('.t-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+    });
+
+    body.querySelectorAll('[data-quiz-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingId = '';
+        draftQuiz.title = '';
+        draftQuiz.questions = [];
+        say('Засах цуцлагдлаа.');
+        renderGames(body);
+      });
+    });
+
+    body.querySelector('[data-quiz-save]').addEventListener('click', async () => {
+      const title = String(draftQuiz.title || '').trim().slice(0, 40);
+      if (!title) {
+        say('Тоглоомын нэрээ бичнэ үү.');
+        return;
+      }
+      if (!draftQuiz.questions.length) {
+        say('Дор хаяж нэг асуулт нэмнэ үү.');
+        return;
+      }
+      const fields = {
+        title,
+        emoji: draftQuiz.emoji || '🎯',
+        questions: draftQuiz.questions.slice(0, 20),
+        at: new Date().toISOString(),
+      };
+
+      // Засаж байгаа бол хуучин бичлэгийг шинэчилнэ.
+      if (editingId) {
+        const ok = await updateClassItem(uid, 'assignments', editingId, fields);
+        const index = quizzes.findIndex((q) => q.id === editingId);
+        if (index >= 0) {
+          quizzes[index] = { ...quizzes[index], ...fields };
+          registerCustomGame(quizzes[index]);
+        }
+        writeCache(uid, 'quizzes', quizzes);
+        editingId = '';
+        draftQuiz.title = '';
+        draftQuiz.questions = [];
+        say(ok ? 'Өөрчлөлт хадгалагдлаа.' : 'Үүлэнд хадгалж чадсангүй. Интернэтээ шалгана уу.');
+        renderGames(body);
+        return;
+      }
+
+      const item = { kind: 'quiz', target: 'class', ...fields };
+      const id = await pushClassItem(uid, 'assignments', item);
+      const saved = { ...item, id: id || `quiz${Date.now()}` };
+      quizzes = [saved, ...quizzes];
+      writeCache(uid, 'quizzes', quizzes);
+      registerCustomGame(saved);
+      draftQuiz.title = '';
+      draftQuiz.questions = [];
+      say(
+        id
+          ? 'Тоглоом хадгалагдлаа. Сурагчдын нүүр хуудсанд «🎯 Багшийн тоглоом» хэсэгт гарна.'
+          : 'Тоглоомыг үүлэнд хадгалж чадсангүй. Интернэтээ шалгана уу.',
+      );
+      renderGames(body);
+    });
+
+    body.querySelectorAll('[data-quiz-play]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const quiz = quizzes.find((q) => q.id === btn.dataset.quizPlay);
+        if (!quiz) return;
+        const game = registerCustomGame(quiz);
+        if (!game) {
+          say('Энэ тоглоомд бүрэн асуулт байхгүй байна.');
+          return;
+        }
+        if (!playGame) {
+          say('Тоглоом нээгдсэнгүй. Дахин оролдоно уу.');
+          return;
+        }
+        close();
+        setTimeout(() => playGame(game.id), 60);
+      });
+    });
+
+    body.querySelectorAll('[data-quiz-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        questions = questions.filter((q) => q.id !== btn.dataset.qDel);
-        writeCache(uid, 'questions', questions);
-        await removeClassItem(uid, 'questions', btn.dataset.qDel);
-        renderQuestions();
+        const id = btn.dataset.quizDel;
+        if (editingId === id) {
+          editingId = '';
+          draftQuiz.title = '';
+          draftQuiz.questions = [];
+        }
+        quizzes = quizzes.filter((q) => q.id !== id);
+        writeCache(uid, 'quizzes', quizzes);
+        await removeClassItem(uid, 'assignments', id);
+        delete games[id];
+        say('Тоглоом устгагдлаа.');
+        renderGames(body);
       });
     });
   }
@@ -746,7 +1068,7 @@ export function openTeacherPanel({
   function render() {
     if (tab === 'students') renderStudents();
     else if (tab === 'assign') renderAssign();
-    else if (tab === 'questions') renderQuestions();
+    else if (tab === 'library') renderLibrary();
     else if (tab === 'report') renderReport();
     else if (tab === 'approve') renderApprove();
     else renderParents();
@@ -763,14 +1085,40 @@ export function openTeacherPanel({
         getClassMembers(uid),
       ]);
 
-    assignments = Array.isArray(remoteAssignments) ? remoteAssignments : readCache(uid, 'assignments');
+    const allAssignments = Array.isArray(remoteAssignments)
+      ? remoteAssignments
+      : [
+          ...readCache(uid, 'assignments'),
+          ...readCache(uid, 'quizzes'),
+          ...(await hydrateLocalExercises(readStoredExercises(uid))),
+        ];
+    const assets = cloudAssets(allAssignments);
+    quizzes = allAssignments.filter((a) => a && a.kind === 'quiz');
+    quizzes.forEach((q) => registerCustomGame(q));
+    exercises = allAssignments
+      .filter((a) => a && a.kind === 'exercise')
+      .map((exercise) => hydrateExercise(exercise, assets));
+    await exerciseEditor.setExercises(exercises);
+    assignments = allAssignments.filter(
+      (a) => a && a.kind !== 'quiz' && a.kind !== 'exercise' && a.kind !== 'asset',
+    );
     questions = Array.isArray(remoteQuestions) ? remoteQuestions : readCache(uid, 'questions');
     invites = Array.isArray(remoteInvites) ? remoteInvites : readCache(uid, 'invites');
     drawings = Array.isArray(remoteDrawings) ? remoteDrawings : readCache(uid, 'drawings');
     sessions = Array.isArray(remoteSessions) ? remoteSessions : [];
     members = Array.isArray(remoteMembers) ? remoteMembers : [];
 
-    if (Array.isArray(remoteAssignments)) writeCache(uid, 'assignments', assignments);
+    if (Array.isArray(remoteAssignments)) {
+      writeCache(uid, 'assignments', assignments);
+      writeCache(uid, 'quizzes', quizzes);
+      // Дасгал нь `misheel-exercises-v1:<uid>`-д аль хэдийн бүтнээрээ байна —
+      // ижил base64 зургуудыг кэшэд хоёр дахь удаа бичихгүй.
+      try {
+        localStorage.removeItem(cacheKey(uid, 'exercises'));
+      } catch {
+        /* storage хаалттай */
+      }
+    }
     if (Array.isArray(remoteQuestions)) writeCache(uid, 'questions', questions);
     if (Array.isArray(remoteInvites)) writeCache(uid, 'invites', invites);
     if (Array.isArray(remoteDrawings)) writeCache(uid, 'drawings', drawings);

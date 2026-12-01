@@ -51,32 +51,6 @@ h1,
   letter-spacing: 0.12em;
 }
 
-/* Чипс */
-
-.profile-chip,
-.star-chip,
-.sound-btn {
-  border-width: 2px;
-  border-color: rgba(255, 255, 255, 0.9);
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 12px 22px -14px rgba(64, 48, 90, 0.4);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.profile-chip:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 16px 26px -14px rgba(64, 48, 90, 0.45);
-}
-
-.profile-chip:active {
-  transform: scale(0.97);
-}
-
-.animal-chip {
-  background: linear-gradient(135deg, #fff3e6, #ffe7ee);
-  border-color: #ffd8c8;
-}
-
 /* Бүлгийн гарчиг */
 
 .section-title {

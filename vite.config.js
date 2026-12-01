@@ -38,11 +38,14 @@ export async function synthesize(text) {
 /* ---------------- Gemini ---------------- */
 
 const ANIMAL_PROMPT = `You classify a young child's paper drawing for a Mongolian kindergarten animation app.
-Look at the photo of the paper. Identify the one main animal the child drew.
+Look at the photo of the paper. Identify the ONE main animal the child drew.
+Ignore the paper, table, hands, shadows and any decorative scribbles; judge only the animal.
+Treat interior details as part of the animal even when they are pale: eyes, nose, mouth, whiskers, stripes, spots, blush, light belly colours — a light-coloured fill is NOT background.
 Choose exactly one kind from: fish, bird, dog, cat, rabbit, horse, cow, sheep, duck, butterfly, bear, fox, frog, turtle, other.
 Also give the animal's name in Mongolian (Cyrillic, one or two words) in nameMn.
-If you cannot see an animal drawing, use kind "other" and an empty nameMn.
-Reply with JSON only, no markdown: {"kind":"...","nameMn":"...","confidence":0.0,"note":"short reason in Mongolian"}`;
+Also pick the animal's natural habitat in habitat: one of "water", "meadow", "forest".
+If you cannot see an animal drawing, use kind "other", an empty nameMn and habitat "meadow".
+Reply with JSON only, no markdown: {"kind":"...","nameMn":"...","habitat":"meadow","confidence":0.0,"note":"short reason in Mongolian"}`;
 
 function readJsonBody(req, limit = 8 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
@@ -183,8 +186,10 @@ function geminiPlugin(env) {
           const parsed = extractJson(text) || {};
           const kinds = ['fish', 'bird', 'dog', 'cat', 'rabbit', 'horse', 'cow', 'sheep', 'duck', 'butterfly', 'bear', 'fox', 'frog', 'turtle', 'other'];
           const kind = kinds.includes(parsed.kind) ? parsed.kind : 'other';
+          const habitats = ['water', 'meadow', 'forest'];
           return {
             kind,
+            habitat: habitats.includes(parsed.habitat) ? parsed.habitat : '',
             nameMn: String(parsed.nameMn || '').slice(0, 40),
             confidence: Number(parsed.confidence) || 0,
             note: String(parsed.note || '').slice(0, 160),

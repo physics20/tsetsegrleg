@@ -433,10 +433,10 @@
 @keyframes fishWiggle {
   0%,
   100% {
-    transform: rotate(-5deg) skewY(3deg) scaleY(0.98);
+    transform: rotate(-3deg) translateY(0);
   }
   50% {
-    transform: rotate(5deg) skewY(-3deg) scaleY(1.02);
+    transform: rotate(3deg) translateY(-2%);
   }
 }
 
@@ -463,20 +463,20 @@
 @keyframes birdFlap {
   0%,
   100% {
-    transform: scaleY(1) rotate(-3deg) translateY(0);
+    transform: rotate(-2.5deg) translateY(0);
   }
   50% {
-    transform: scaleY(0.84) rotate(3deg) translateY(-8%);
+    transform: rotate(2.5deg) translateY(-7%);
   }
 }
 
 @keyframes butterflyFlutter {
   0%,
   100% {
-    transform: scaleX(1) rotate(-4deg) translateY(0);
+    transform: rotate(-3deg) translateY(0);
   }
   50% {
-    transform: scaleX(0.86) rotate(4deg) translateY(-10%);
+    transform: rotate(3deg) translateY(-9%);
   }
 }
 
@@ -486,10 +486,10 @@
     transform: translateY(0) scaleY(1);
   }
   40% {
-    transform: translateY(-16%) scaleY(1.05);
+    transform: translateY(-13%) scaleY(1.03);
   }
   60% {
-    transform: translateY(0) scaleY(0.94);
+    transform: translateY(0) scaleY(0.97);
   }
 }
 
@@ -540,6 +540,17 @@
   }
   50% {
     transform: translateY(-3%) rotate(1deg);
+  }
+}
+
+/* Цаасан зургийг эвдэхгүй «амьсгал» — framed хувилбарт. */
+@keyframes framedBreathe {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-2.5%) rotate(1deg);
   }
 }
 
@@ -686,4 +697,37 @@
   font-size: 0.82rem;
   color: var(--ink-soft);
   font-weight: 700;
+}
+
+/* ---------- Framed (цаасны хүрээтэй) амьтад ---------- */
+
+.creature[data-mode='framed'] img {
+  border-radius: 16px;
+  box-shadow:
+    0 10px 20px rgba(30, 50, 45, 0.18),
+    0 0 0 4px #fffdf7;
+  animation-name: framedBreathe;
+  transform-origin: 50% 88%;
+}
+
+.glance-card.cut[data-mode='framed'] img {
+  background: #fffdf7;
+}
+
+.studio-flag {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff5d6;
+  color: #7c5f18;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.studio-hint {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-soft);
 }

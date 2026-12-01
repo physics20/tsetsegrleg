@@ -438,6 +438,63 @@ body[data-world='market'] .html-scene {
   animation: findShake 0.45s ease;
 }
 
+/* ---------- Зурган дэвсгэртэй хувилбар (Нуугдсан эрдэнэ) ----------
+   Бүх дүр зураг нэг зураг дээр байгаа тул олох товчнууд нь зураг дээрх
+   объект дээрээ дарагдана — цагаан тэмдэг биш, зөөлөн цагираг л харагдана. */
+
+.search-scene.scene-image {
+  width: min(520px, 100%);
+  aspect-ratio: 1;
+  background: url('/img/game-hidden.jpg') center / cover no-repeat;
+}
+
+.search-scene.scene-image::before,
+.search-scene.scene-image::after {
+  content: none;
+}
+
+.search-scene.scene-image .find {
+  width: clamp(56px, 14%, 84px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.62),
+    0 6px 16px rgba(58, 53, 70, 0.1);
+}
+
+/* Дарпах талбай хүүхдийн хуруунд тохирсон доод хэмжээтэй (56px) */
+.search-scene.scene-image .find[data-find='rabbit'] { width: max(64px, 22%); }
+.search-scene.scene-image .find[data-find='apple'] { width: max(56px, 14%); }
+.search-scene.scene-image .find[data-find='ball'] { width: max(58px, 16%); }
+.search-scene.scene-image .find[data-find='bird'] { width: max(60px, 18%); }
+.search-scene.scene-image .find[data-find='butterfly'] { width: max(56px, 14%); }
+
+.search-scene.scene-image .find:hover {
+  background: rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 0 0 4px rgba(255, 255, 255, 0.95),
+    0 8px 18px rgba(58, 53, 70, 0.16);
+}
+
+.search-scene.scene-image .find:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 4px;
+}
+
+.search-scene.scene-image .find.found {
+  background: rgba(255, 246, 207, 0.55);
+  box-shadow:
+    0 0 0 6px rgba(255, 209, 102, 0.85),
+    0 0 26px 10px rgba(255, 209, 102, 0.45);
+  animation: findPop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.search-scene.scene-image .find.shake {
+  animation: findShake 0.45s ease;
+}
+
 @keyframes sunGlow {
   0%,
   100% {

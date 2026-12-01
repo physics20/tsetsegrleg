@@ -5,11 +5,11 @@ import QRCode from 'qrcode';
 import { sfx, speak, stopSpeech } from './audio.js';
 import { loadCreatures, saveCreature, submitClassDrawing } from './firebase.js';
 import { readClassContext } from './classlink.js';
+import { loadImageFromFile, prepareArtwork } from './cutout.js';
 import './animal.css';
 
 const GALLERY_KEY = 'misheel-creatures-v1';
 const MAX_CREATURES = 9;
-const MAX_SIDE = 512;
 
 const KINDS = {
   fish: { label: 'Загас', emoji: '🐟', world: 'water' },
@@ -62,684 +62,10 @@ function writeGallery(owner, list) {
 
 /* ---------------- Зураг боловсруулах ---------------- */
 
-function loadImageFromFile(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('image load failed'));
-    };
-    img.src = url;
-  });
-}
-
-function drawScaled(img, maxSide) {
-  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-  const width = Math.max(1, Math.round(img.width * scale));
-  const height = Math.max(1, Math.round(img.height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0, width, height);
-  return { canvas, ctx, width, height };
-}
-
-// Гэрэлтүүлгийн ялгааг тэгшлэхийн тулд гэрэлтлийн орон нутгийн дундажийг бодно.
-function localMeanLum(lum, width, height, radius) {
-  const stride = width + 1;
-  const integral = new Float64Array(stride * (height + 1));
-  for (let y = 0; y < height; y += 1) {
-    let row = 0;
-    for (let x = 0; x < width; x += 1) {
-      row += lum[y * width + x];
-      integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + row;
-    }
-  }
-
-  const out = new Float32Array(width * height);
-  for (let y = 0; y < height; y += 1) {
-    const y0 = Math.max(0, y - radius);
-    const y1 = Math.min(height, y + radius + 1);
-    for (let x = 0; x < width; x += 1) {
-      const x0 = Math.max(0, x - radius);
-      const x1 = Math.min(width, x + radius + 1);
-      const sum =
-        integral[y1 * stride + x1] -
-        integral[y0 * stride + x1] -
-        integral[y1 * stride + x0] +
-        integral[y0 * stride + x0];
-      out[y * width + x] = sum / ((y1 - y0) * (x1 - x0));
-    }
-  }
-  return out;
-}
-
-// Гол бэхээс хол орших салангид зураас, толбыг (цаасны атираа) хасна.
-function pruneFarFlecks(mask, width, height, limit) {
-  const total = width * height;
-  const seen = new Uint8Array(total);
-  const queue = [];
-  let main = null;
-  for (let start = 0; start < total; start += 1) {
-    if (!mask[start] || seen[start]) continue;
-    const members = [];
-    seen[start] = 1;
-    queue.push(start);
-    while (queue.length) {
-      const idx = queue.pop();
-      members.push(idx);
-      const x = idx % width;
-      const y = (idx / width) | 0;
-      if (x > 0 && mask[idx - 1] && !seen[idx - 1]) {
-        seen[idx - 1] = 1;
-        queue.push(idx - 1);
-      }
-      if (x < width - 1 && mask[idx + 1] && !seen[idx + 1]) {
-        seen[idx + 1] = 1;
-        queue.push(idx + 1);
-      }
-      if (y > 0 && mask[idx - width] && !seen[idx - width]) {
-        seen[idx - width] = 1;
-        queue.push(idx - width);
-      }
-      if (y < height - 1 && mask[idx + width] && !seen[idx + width]) {
-        seen[idx + width] = 1;
-        queue.push(idx + width);
-      }
-    }
-    if (!main || members.length > main.length) main = members;
-  }
-  if (!main || main.length < total * 0.002) return mask;
-
-  const dist = new Int32Array(total).fill(-1);
-  queue.length = 0;
-  for (const idx of main) {
-    dist[idx] = 0;
-    queue.push(idx);
-  }
-  let head = 0;
-  while (head < queue.length) {
-    const idx = queue[head];
-    head += 1;
-    const current = dist[idx];
-    if (current >= limit) continue;
-    const x = idx % width;
-    const y = (idx / width) | 0;
-    const next = current + 1;
-    if (x > 0 && dist[idx - 1] === -1) {
-      dist[idx - 1] = next;
-      queue.push(idx - 1);
-    }
-    if (x < width - 1 && dist[idx + 1] === -1) {
-      dist[idx + 1] = next;
-      queue.push(idx + 1);
-    }
-    if (y > 0 && dist[idx - width] === -1) {
-      dist[idx - width] = next;
-      queue.push(idx - width);
-    }
-    if (y < height - 1 && dist[idx + width] === -1) {
-      dist[idx + width] = next;
-      queue.push(idx + width);
-    }
-  }
-
-  const out = new Uint8Array(total);
-  for (let i = 0; i < total; i += 1) {
-    if (mask[i] && dist[i] >= 0 && dist[i] <= limit) out[i] = 1;
-  }
-  return out;
-}
-
-// Бодит гэрэл зургаас цаас, ширээ, сүүдрийг арилгана.
-// 1) Орон нутгийн гэрэлтлээс харанхуй шугам, өнгөт будгийг «бэх» гэж танина.
-// 2) Зургийн хүрээтэй холбоотой (ширээ, гарын сүүдэр) бэхийг хасна.
-// 3) Шугамыг бага зэрэг зузаатгаж, битүү хэсгийг (амьтны бие) цагаанаар бөглөнө.
-function removePaper(ctx, width, height) {
-  const image = ctx.getImageData(0, 0, width, height);
-  const data = image.data;
-  const total = width * height;
-  const lum = new Float32Array(total);
-  const chroma = new Uint8Array(total);
-
-  for (let i = 0; i < total; i += 1) {
-    const o = i * 4;
-    const r = data[o];
-    const g = data[o + 1];
-    const b = data[o + 2];
-    lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
-    chroma[i] = Math.max(r, g, b) - Math.min(r, g, b);
-  }
-
-  const mean = localMeanLum(
-    lum,
-    width,
-    height,
-    Math.max(4, Math.round(Math.min(width, height) * 0.012)),
-  );
-
-  // Цаасны өнгө нь гэрлийн хамаарлаар шаргал болдог тул өнгөний босгыг
-  // зургийн өөрийнх нь өнгөний тархалтаас тооцно.
-  const chromaSorted = Array.from(chroma).sort((a, b) => a - b);
-  const chromaP75 = chromaSorted[Math.floor(chromaSorted.length * 0.75)] || 40;
-  const chromaCut = Math.min(100, Math.max(45, chromaP75 + 12));
-
-  // Бэх: орон нутгийн дундажаас мэдэгдэхүйц харанхуй эсвэл өнгөт будаг.
-  const ink = new Uint8Array(total);
-  for (let i = 0; i < total; i += 1) {
-    ink[i] = lum[i] < mean[i] - 10 || chroma[i] >= chromaCut ? 1 : 0;
-  }
-
-  const stack = [];
-  const seen = new Uint8Array(total);
-  let keepInk = new Uint8Array(total);
-  const minArea = Math.max(24, Math.round(total * 0.0004));
-
-  // Зургийн ирмэгт хүрсэн бэх нь ширээ/сүүдэр — үлдээхгүй.
-  for (let start = 0; start < total; start += 1) {
-    if (!ink[start] || seen[start]) continue;
-    let area = 0;
-    let touchesEdge = false;
-    let sumContrast = 0;
-    const members = [];
-    seen[start] = 1;
-    stack.push(start);
-    while (stack.length) {
-      const idx = stack.pop();
-      members.push(idx);
-      area += 1;
-      sumContrast += mean[idx] - lum[idx];
-      const x = idx % width;
-      const y = (idx / width) | 0;
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touchesEdge = true;
-      if (x > 0 && ink[idx - 1] && !seen[idx - 1]) {
-        seen[idx - 1] = 1;
-        stack.push(idx - 1);
-      }
-      if (x < width - 1 && ink[idx + 1] && !seen[idx + 1]) {
-        seen[idx + 1] = 1;
-        stack.push(idx + 1);
-      }
-      if (y > 0 && ink[idx - width] && !seen[idx - width]) {
-        seen[idx - width] = 1;
-        stack.push(idx - width);
-      }
-      if (y < height - 1 && ink[idx + width] && !seen[idx + width]) {
-        seen[idx + width] = 1;
-        stack.push(idx + width);
-      }
-    }
-    // Цагаан-шаргал цаас (орон нутгийн дундажаас бараг харанхуй биш) бэх биш.
-    const contrast = area ? sumContrast / area : 0;
-    if (!touchesEdge && area >= minArea && contrast >= 7) {
-      for (const idx of members) keepInk[idx] = 1;
-    }
-  }
-
-  // Зургийн гол дүрсээс хол байгаа цаасны атираа, толбыг арилгана.
-  keepInk = pruneFarFlecks(keepInk, width, height, Math.max(10, Math.round(Math.min(width, height) * 0.08)));
-
-  // Биеийн цагаан хэсгийг бөглөх: шугамыг зузаатгаад, гаднаас хүрэхгүй хэсгийг олно.
-  const radius = Math.max(8, Math.round(Math.min(width, height) * 0.07));
-  let grown = keepInk.slice();
-  for (let pass = 0; pass < radius; pass += 1) {
-    const prev = grown;
-    grown = grown.slice();
-    for (let y = 1; y < height - 1; y += 1) {
-      for (let x = 1; x < width - 1; x += 1) {
-        const idx = y * width + x;
-        if (grown[idx]) continue;
-        if (
-          prev[idx - 1] ||
-          prev[idx + 1] ||
-          prev[idx - width] ||
-          prev[idx + width] ||
-          prev[idx - width - 1] ||
-          prev[idx - width + 1] ||
-          prev[idx + width - 1] ||
-          prev[idx + width + 1]
-        ) {
-          grown[idx] = 1;
-        }
-      }
-    }
-  }
-
-  const outside = new Uint8Array(total);
-  stack.length = 0;
-  const pushOut = (idx) => {
-    if (grown[idx] || outside[idx]) return;
-    outside[idx] = 1;
-    stack.push(idx);
-  };
-  for (let x = 0; x < width; x += 1) {
-    pushOut(x);
-    pushOut((height - 1) * width + x);
-  }
-  for (let y = 0; y < height; y += 1) {
-    pushOut(y * width);
-    pushOut(y * width + width - 1);
-  }
-  while (stack.length) {
-    const idx = stack.pop();
-    const x = idx % width;
-    const y = (idx / width) | 0;
-    if (x > 0) pushOut(idx - 1);
-    if (x < width - 1) pushOut(idx + 1);
-    if (y > 0) pushOut(idx - width);
-    if (y < height - 1) pushOut(idx + width);
-  }
-
-  const keep = new Uint8Array(total);
-  const fill = new Uint8Array(total);
-  let kept = 0;
-  for (let i = 0; i < total; i += 1) {
-    const isFill = !keepInk[i] && grown[i] && !outside[i];
-    const value = keepInk[i] || isFill ? 1 : 0;
-    keep[i] = value;
-    fill[i] = isFill ? 1 : 0;
-    kept += value;
-  }
-
-  // Шугамыг хааж (dilate → erode) гаргасан «битүү» хэлбэр: шугамын жижиг
-  // цоорхойг хааж, зузаан цагаан бүс үүсгэхгүй. Үүгээр цаасан зах руу
-  // тэлсэн бөглөлтийг (дүрсийг ороосон цагаан «хүрээ») хасна.
-  const distBg = new Int32Array(total).fill(-1);
-  stack.length = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (!grown[i]) {
-      distBg[i] = 0;
-      stack.push(i);
-    }
-  }
-  let qhead = 0;
-  while (qhead < stack.length) {
-    const idx = stack[qhead];
-    qhead += 1;
-    const current = distBg[idx];
-    const x = idx % width;
-    const y = (idx / width) | 0;
-    const next = current + 1;
-    if (x > 0 && distBg[idx - 1] === -1) {
-      distBg[idx - 1] = next;
-      stack.push(idx - 1);
-    }
-    if (x < width - 1 && distBg[idx + 1] === -1) {
-      distBg[idx + 1] = next;
-      stack.push(idx + 1);
-    }
-    if (y > 0 && distBg[idx - width] === -1) {
-      distBg[idx - width] = next;
-      stack.push(idx - width);
-    }
-    if (y < height - 1 && distBg[idx + width] === -1) {
-      distBg[idx + width] = next;
-      stack.push(idx + width);
-    }
-  }
-  const sealedInk = new Uint8Array(total);
-  for (let i = 0; i < total; i += 1) {
-    if (grown[i] && (distBg[i] === -1 || distBg[i] > radius)) sealedInk[i] = 1;
-  }
-
-  const outsideInk = new Uint8Array(total);
-  stack.length = 0;
-  const pushInkOut = (idx) => {
-    if (sealedInk[idx] || outsideInk[idx]) return;
-    outsideInk[idx] = 1;
-    stack.push(idx);
-  };
-  for (let x = 0; x < width; x += 1) {
-    pushInkOut(x);
-    pushInkOut((height - 1) * width + x);
-  }
-  for (let y = 0; y < height; y += 1) {
-    pushInkOut(y * width);
-    pushInkOut(y * width + width - 1);
-  }
-  while (stack.length) {
-    const idx = stack.pop();
-    const x = idx % width;
-    const y = (idx / width) | 0;
-    if (x > 0) pushInkOut(idx - 1);
-    if (x < width - 1) pushInkOut(idx + 1);
-    if (y > 0) pushInkOut(idx - width);
-    if (y < height - 1) pushInkOut(idx + width);
-  }
-  for (let i = 0; i < total; i += 1) {
-    if (!fill[i] || !outsideInk[i]) continue;
-    keep[i] = 0;
-    fill[i] = 0;
-    kept -= 1;
-  }
-
-  // Бэх огт олдсонгүй бол зургийг бүтнээр нь үлдээнэ (хоосон болгохоос дээр).
-  let untouched = false;
-  if (kept < total * 0.002) {
-    untouched = true;
-    for (let i = 0; i < total; i += 1) keep[i] = 1;
-  }
-
-  // Хамгийн том дүрсийг л үлдээж, цаасны атираа/толбо зэрэг салангид
-  // жижиг хэсгүүдийг хасна.
-  if (!untouched) {
-    const seen2 = new Uint8Array(total);
-    const groups = [];
-    for (let start = 0; start < total; start += 1) {
-      if (!keep[start] || seen2[start]) continue;
-      const members = [];
-      seen2[start] = 1;
-      stack.push(start);
-      while (stack.length) {
-        const idx = stack.pop();
-        members.push(idx);
-        const x = idx % width;
-        const y = (idx / width) | 0;
-        if (x > 0 && keep[idx - 1] && !seen2[idx - 1]) {
-          seen2[idx - 1] = 1;
-          stack.push(idx - 1);
-        }
-        if (x < width - 1 && keep[idx + 1] && !seen2[idx + 1]) {
-          seen2[idx + 1] = 1;
-          stack.push(idx + 1);
-        }
-        if (y > 0 && keep[idx - width] && !seen2[idx - width]) {
-          seen2[idx - width] = 1;
-          stack.push(idx - width);
-        }
-        if (y < height - 1 && keep[idx + width] && !seen2[idx + width]) {
-          seen2[idx + width] = 1;
-          stack.push(idx + width);
-        }
-      }
-      groups.push({ members, area: members.length });
-    }
-
-    let main = null;
-    for (const group of groups) {
-      if (!main || group.area > main.area) main = group;
-    }
-    if (main && main.area >= total * 0.002) {
-      const minGroup = Math.max(30, Math.round(main.area * 0.06));
-      // Гол дүрсээс хол зайд байгаа атираа, толбыг хасах зай.
-      const limit = Math.max(8, Math.round(Math.min(width, height) * 0.06));
-
-      const dist = new Int16Array(total).fill(-1);
-      stack.length = 0;
-      for (const idx of main.members) {
-        dist[idx] = 0;
-        stack.push(idx);
-      }
-      let head = 0;
-      while (head < stack.length) {
-        const idx = stack[head];
-        head += 1;
-        const current = dist[idx];
-        if (current >= limit) continue;
-        const x = idx % width;
-        const y = (idx / width) | 0;
-        const next = current + 1;
-        if (x > 0 && dist[idx - 1] === -1) {
-          dist[idx - 1] = next;
-          stack.push(idx - 1);
-        }
-        if (x < width - 1 && dist[idx + 1] === -1) {
-          dist[idx + 1] = next;
-          stack.push(idx + 1);
-        }
-        if (y > 0 && dist[idx - width] === -1) {
-          dist[idx - width] = next;
-          stack.push(idx - width);
-        }
-        if (y < height - 1 && dist[idx + width] === -1) {
-          dist[idx + width] = next;
-          stack.push(idx + width);
-        }
-      }
-
-      keep.fill(0);
-      for (const group of groups) {
-        if (group.area < minGroup) continue;
-        let near = false;
-        for (const idx of group.members) {
-          if (dist[idx] >= 0 && dist[idx] <= limit) {
-            near = true;
-            break;
-          }
-        }
-        if (!near) continue;
-        for (const idx of group.members) keep[idx] = 1;
-      }
-    }
-  }
-
-  // Дүрсийн дотор үлдсэн жижиг цоорхойг (биеийн цагаан хэсэг) бөглөнө.
-  if (!untouched) {
-    const reach = new Uint8Array(total);
-    stack.length = 0;
-    const pushHole = (idx) => {
-      if (keep[idx] || reach[idx]) return;
-      reach[idx] = 1;
-      stack.push(idx);
-    };
-    for (let x = 0; x < width; x += 1) {
-      pushHole(x);
-      pushHole((height - 1) * width + x);
-    }
-    for (let y = 0; y < height; y += 1) {
-      pushHole(y * width);
-      pushHole(y * width + width - 1);
-    }
-    while (stack.length) {
-      const idx = stack.pop();
-      const x = idx % width;
-      const y = (idx / width) | 0;
-      if (x > 0) pushHole(idx - 1);
-      if (x < width - 1) pushHole(idx + 1);
-      if (y > 0) pushHole(idx - width);
-      if (y < height - 1) pushHole(idx + width);
-    }
-    for (let i = 0; i < total; i += 1) {
-      if (keep[i] || reach[i]) continue;
-      keep[i] = 1;
-      fill[i] = 1;
-    }
-  }
-
-  // Өнгөт будгийн дунд үлдсэн жижиг цагаан цоорхойг эргэн тойрны будгийн
-  // өнгөөр бөглөнө — ингэснээр өнгөтэй зурагт цагаан толбо гарахгүй.
-  const recolor = new Uint8Array(total);
-  const recolors = new Uint8Array(total * 3);
-  if (!untouched) {
-    const fillSeen = new Uint8Array(total);
-    const smallLimit = Math.max(120, Math.round(total * 0.004));
-    for (let start = 0; start < total; start += 1) {
-      if (!keep[start] || !fill[start] || fillSeen[start]) continue;
-      const members = [];
-      fillSeen[start] = 1;
-      stack.push(start);
-      while (stack.length) {
-        const idx = stack.pop();
-        members.push(idx);
-        const x = idx % width;
-        const y = (idx / width) | 0;
-        if (x > 0 && keep[idx - 1] && fill[idx - 1] && !fillSeen[idx - 1]) {
-          fillSeen[idx - 1] = 1;
-          stack.push(idx - 1);
-        }
-        if (x < width - 1 && keep[idx + 1] && fill[idx + 1] && !fillSeen[idx + 1]) {
-          fillSeen[idx + 1] = 1;
-          stack.push(idx + 1);
-        }
-        if (y > 0 && keep[idx - width] && fill[idx - width] && !fillSeen[idx - width]) {
-          fillSeen[idx - width] = 1;
-          stack.push(idx - width);
-        }
-        if (y < height - 1 && keep[idx + width] && fill[idx + width] && !fillSeen[idx + width]) {
-          fillSeen[idx + width] = 1;
-          stack.push(idx + width);
-        }
-      }
-      // Зөвхөн жижиг цоорхойг буддаг; том цагаан хэсэг (хэвлий, хөл) цагаан хэвээр.
-      if (members.length > smallLimit) continue;
-      // Бүх талаараа шугамаар хүрээлэгдсэн цоорхой л будгийн өнгөтэй болно;
-      // гадагш нээлттэй «бөглөлтийн бүс»-ийг будахгүй (цагаан хэвээр).
-      let inkEdge = 0;
-      let openEdge = 0;
-      for (const idx of members) {
-        const x = idx % width;
-        const y = (idx / width) | 0;
-        if (x > 0) {
-          if (keepInk[idx - 1]) inkEdge += 1;
-          else if (!keep[idx - 1]) openEdge += 1;
-        }
-        if (x < width - 1) {
-          if (keepInk[idx + 1]) inkEdge += 1;
-          else if (!keep[idx + 1]) openEdge += 1;
-        }
-        if (y > 0) {
-          if (keepInk[idx - width]) inkEdge += 1;
-          else if (!keep[idx - width]) openEdge += 1;
-        }
-        if (y < height - 1) {
-          if (keepInk[idx + width]) inkEdge += 1;
-          else if (!keep[idx + width]) openEdge += 1;
-        }
-      }
-      if (openEdge > Math.max(2, inkEdge * 0.05)) continue;
-      let wr = 0;
-      let wg = 0;
-      let wb = 0;
-      let wsum = 0;
-      let samples = 0;
-      for (const idx of members) {
-        const x = idx % width;
-        const y = (idx / width) | 0;
-        for (let dy = -2; dy <= 2; dy += 1) {
-          const ny = y + dy;
-          if (ny < 0 || ny >= height) continue;
-          for (let dx = -2; dx <= 2; dx += 1) {
-            const nx = x + dx;
-            if (nx < 0 || nx >= width) continue;
-            const near = ny * width + nx;
-            if (!keepInk[near]) continue;
-            const c = chroma[near];
-            if (c < 35) continue;
-            const o = near * 4;
-            wr += data[o] * c;
-            wg += data[o + 1] * c;
-            wb += data[o + 2] * c;
-            wsum += c;
-            samples += 1;
-          }
-        }
-      }
-      if (samples < 8 || wsum === 0) continue;
-      const rr = Math.round(wr / wsum);
-      const gg = Math.round(wg / wsum);
-      const bb = Math.round(wb / wsum);
-      for (const idx of members) {
-        recolor[idx] = 1;
-        recolors[idx * 3] = rr;
-        recolors[idx * 3 + 1] = gg;
-        recolors[idx * 3 + 2] = bb;
-      }
-    }
-  }
-
-  for (let i = 0; i < total; i += 1) {
-    if (!keep[i]) {
-      data[i * 4 + 3] = 0;
-      continue;
-    }
-    if (untouched || !fill[i]) continue;
-    // Өнгөт будгийн доторх жижиг цоорхойг будгийн өнгөөр, бусад биеийг
-    // цэвэр цагаанаар бөглөнө. Ингэснээр өнгөтэй зурагт цагаан толбо гарахгүй.
-    if (recolor[i]) {
-      data[i * 4] = recolors[i * 3];
-      data[i * 4 + 1] = recolors[i * 3 + 1];
-      data[i * 4 + 2] = recolors[i * 3 + 2];
-    } else {
-      data[i * 4] = 255;
-      data[i * 4 + 1] = 255;
-      data[i * 4 + 2] = 255;
-    }
-  }
-
-  // Ирмэгийг зөөлрүүлэх: тунгалаг пикселийн хажууд байгаа биет ирмэг.
-  for (let y = 1; y < height - 1; y += 1) {
-    for (let x = 1; x < width - 1; x += 1) {
-      const i = (y * width + x) * 4;
-      if (data[i + 3] === 0) continue;
-      if (
-        data[i - 4 + 3] === 0 ||
-        data[i + 4 + 3] === 0 ||
-        data[i - width * 4 + 3] === 0 ||
-        data[i + width * 4 + 3] === 0
-      ) {
-        data[i + 3] = 190;
-      }
-    }
-  }
-
-  ctx.putImageData(image, 0, 0);
-}
-
-function trimTransparent(canvas) {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const { width, height } = canvas;
-  const data = ctx.getImageData(0, 0, width, height).data;
-
-  let minX = width;
-  let minY = height;
-  let maxX = -1;
-  let maxY = -1;
-
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if (data[(y * width + x) * 4 + 3] < 12) continue;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-    }
-  }
-
-  if (maxX <= minX || maxY <= minY) return null;
-
-  const pad = Math.round(Math.min(width, height) * 0.04);
-  minX = Math.max(0, minX - pad);
-  minY = Math.max(0, minY - pad);
-  maxX = Math.min(width - 1, maxX + pad);
-  maxY = Math.min(height - 1, maxY + pad);
-
-  const out = document.createElement('canvas');
-  out.width = maxX - minX + 1;
-  out.height = maxY - minY + 1;
-  out.getContext('2d').drawImage(canvas, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
-  return out;
-}
-
+// Бүх зураг боловсруулалт src/cutout.js дотор: цаасыг alpha-аар хасч,
+// зургийн өнгө, дэлгэрэнгүйг хэвээр үлдээнэ. Итгэлгүй бол framed хувилбар.
 function prepareDrawing(img) {
-  const preview = drawScaled(img, 760);
-  const original = preview.canvas.toDataURL('image/jpeg', 0.86);
-
-  const cut = drawScaled(img, MAX_SIDE);
-  removePaper(cut.ctx, cut.width, cut.height);
-  const trimmed = trimTransparent(cut.canvas) || cut.canvas;
-
-  return {
-    original,
-    cutout: trimmed.toDataURL('image/png'),
-    width: trimmed.width,
-    height: trimmed.height,
-  };
+  return prepareArtwork(img);
 }
 
 /* ---------------- Gemini ---------------- */
@@ -779,6 +105,8 @@ export function openAnimalStudio({ owner = 'guest', childName = '', onHome = () 
     screen: 'capture',
     original: '',
     cutout: '',
+    mode: 'cutout',
+    reason: '',
     kind: null,
     name: '',
     world: 'meadow',
@@ -819,7 +147,21 @@ function topbar(title) {
     <div class="topbar">
       <button class="icon-btn" type="button" data-home aria-label="Буцах">←</button>
       <p class="topbar-title">${title}</p>
-      <button class="icon-btn" type="button" data-qr aria-label="QR код">▦</button>
+      <button class="icon-btn" type="button" data-qr aria-label="QR код">
+        <svg class="qr-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <rect x="3" y="3" width="6.5" height="6.5" rx="1.4" />
+            <rect x="14.5" y="3" width="6.5" height="6.5" rx="1.4" />
+            <rect x="3" y="14.5" width="6.5" height="6.5" rx="1.4" />
+          </g>
+          <g fill="currentColor">
+            <rect x="14.5" y="14.5" width="2.6" height="2.6" rx="0.6" />
+            <rect x="18.4" y="14.5" width="2.6" height="2.6" rx="0.6" />
+            <rect x="14.5" y="18.4" width="2.6" height="2.6" rx="0.6" />
+            <rect x="18.4" y="18.4" width="2.6" height="2.6" rx="0.6" />
+          </g>
+        </svg>
+      </button>
     </div>`;
 }
 
@@ -872,6 +214,11 @@ function renderCapture(app) {
           <strong>Зураг авах</strong>
           <span>Камер эсвэл галерей</span>
         </button>
+        <button class="capture-zone soft" type="button" data-gallery-pick ${ui.busy ? 'disabled' : ''}>
+          <span class="capture-emoji" aria-hidden="true">🖼</span>
+          <strong>Галерейгаас</strong>
+          <span>Өмнө авсан зураг</span>
+        </button>
         <button class="capture-zone soft" type="button" data-sample ${ui.busy ? 'disabled' : ''}>
           <span class="capture-emoji" aria-hidden="true">🖍</span>
           <strong>Загвараар турших</strong>
@@ -884,6 +231,7 @@ function renderCapture(app) {
       ${ui.creatures.length ? `<div class="studio-tip">🐾 Та аль хэдийн ${ui.creatures.length} амьтан амилуулсан байна. <button class="link-btn" type="button" data-scene>Үзэх</button></div>` : ''}
 
       <input type="file" accept="image/*" capture="environment" hidden data-file />
+      <input type="file" accept="image/*" hidden data-gallery />
     </div>`;
 
   const input = app.querySelector('[data-file]');
@@ -892,6 +240,14 @@ function renderCapture(app) {
   input?.addEventListener('change', () => {
     const file = input.files?.[0];
     input.value = '';
+    if (file) handleFile(file);
+  });
+
+  const gallery = app.querySelector('[data-gallery]');
+  app.querySelector('[data-gallery-pick]')?.addEventListener('click', () => gallery?.click());
+  gallery?.addEventListener('change', () => {
+    const file = gallery.files?.[0];
+    gallery.value = '';
     if (file) handleFile(file);
   });
 
@@ -914,7 +270,12 @@ function renderReview(app) {
       <div class="review-head">
         <p class="eyebrow">2. Шалгах</p>
         <h1>Энэ чиний амьтан уу?</h1>
-        <p class="lede">Цаасны дэвсгэрийг арилгалаа. Амьтны төрлөө сонгоод нэр өг.</p>
+        <p class="lede">${
+          ui.mode === 'framed'
+            ? 'Цаасны дэвсгэрийг бүрэн арилгаж чадсангүй — зургийг зөөлөн хүрээтэй үлдээлээ. Амьтны төрлөө сонгоод нэр өг.'
+            : 'Цаасны дэвсгэрийг арилгалаа. Амьтны төрлөө сонгоод нэр өг.'
+        }</p>
+        ${ui.mode === 'framed' ? '<p class="studio-flag">🖼 Цаасны зураг хэвээр · зөөлөн хүрээ</p>' : ''}
       </div>
 
       ${steps(1)}
@@ -925,9 +286,9 @@ function renderReview(app) {
           <figcaption>Цаасан дээрх зураг</figcaption>
         </figure>
         <span class="glance-arrow" aria-hidden="true">→</span>
-        <figure class="glance-card cut">
-          <img src="${ui.cutout}" alt="Цэвэрлэсэн амьтан" />
-          <figcaption>Цэвэрлэсэн амьтан</figcaption>
+        <figure class="glance-card cut" data-mode="${ui.mode}">
+          <img src="${ui.cutout}" alt="${ui.mode === 'framed' ? 'Хүрээтэй зураг' : 'Цэвэрлэсэн амьтан'}" />
+          <figcaption>${ui.mode === 'framed' ? 'Хүрээтэй зураг' : 'Цэвэрлэсэн амьтан'}</figcaption>
         </figure>
       </div>
 
@@ -962,6 +323,7 @@ function renderReview(app) {
             )
             .join('')}
         </div>
+        <p class="studio-hint">💡 Санал: ${WORLDS[world].emoji} ${WORLDS[world].label} — хүсвэл өөрчилж болно.</p>
       </div>
 
       <p class="studio-note">${ui.note || (ui.busy ? 'AI амьтныг таньж байна…' : '')}</p>
@@ -1079,7 +441,7 @@ function renderScene(app) {
         ${creatures
           .map(
             (creature, index) => `
-          <div class="creature" data-kind="${creature.kind || 'other'}"
+          <div class="creature" data-kind="${creature.kind || 'other'}" data-mode="${creature.mode || 'cutout'}"
                style="--size:${11 + (index % 3) * 2.5}%; --dur:${7 + (index % 5) * 1.7}s; --delay:${(index % 4) * 1.2}s; ${lanes(
                  creature.kind,
                  index,
@@ -1165,12 +527,17 @@ async function handleFile(file) {
 
     ui.original = prepared.original;
     ui.cutout = prepared.cutout;
+    ui.mode = prepared.mode;
+    ui.reason = prepared.reason || '';
     ui.kind = null;
     ui.name = '';
     ui.gemini = null;
     ui.world = 'meadow';
     ui.busy = '';
-    ui.note = 'AI амьтныг таньж байна…';
+    ui.note =
+      prepared.mode === 'framed'
+        ? 'Цаасыг бүрэн арилгаж чадсангүй — зургийг зөөлөн хүрээтэй үлдээлээ. Цайвар цаас, тод шугамаар дахин авбал илүү цэвэр болно.'
+        : 'AI амьтныг таньж байна…';
     ui.identifying = true;
     ui.screen = 'review';
     render();
@@ -1183,13 +550,18 @@ async function handleFile(file) {
         ui.gemini = data;
         if (data.kind && data.kind !== 'other') {
           ui.kind = data.kind;
-          ui.world = KINDS[data.kind]?.world || 'meadow';
+          // AI-ийн санал болгосон амьдрах орныг эхлээд ашиглана, үгүй бол төрлөөр.
+          ui.world = WORLDS[data.habitat] ? data.habitat : KINDS[data.kind]?.world || 'meadow';
           if (!ui.name.trim()) ui.name = capitalize(data.nameMn) || KINDS[data.kind].label;
         }
-        ui.note =
+        const recognized =
           data.kind && data.kind !== 'other'
             ? `AI таньсан: ${KINDS[data.kind]?.label || data.kind}${data.nameMn ? ` · ${data.nameMn}` : ''}`
             : 'Амьтныг таньж чадсангүй. Доороос өөрөө сонгоно уу.';
+        ui.note =
+          ui.mode === 'framed'
+            ? `Цаасны хүрээ хэвээр үлдлээ (зөөлөн хүрээ). ${recognized}`
+            : recognized;
         render();
       })
       .catch(() => {
@@ -1230,6 +602,7 @@ function bringToLife() {
     name,
     kind,
     image: ui.cutout,
+    mode: ui.mode || 'cutout',
     at: new Date().toISOString(),
   };
 
