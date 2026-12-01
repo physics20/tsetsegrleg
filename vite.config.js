@@ -338,8 +338,13 @@ function mongolianTts() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const rawBase = process.env.PAGES_BASE || '/';
+  const base = rawBase === '/' ? '/' : `/${rawBase.replace(/^\/+|\/+$/g, '')}/`;
 
   return {
+    // GitHub Pages нь төслийг /tsetsegrleg/ дэд замд үйлчилдэг.
+    // Локал dev/build дээр үндсэн "/" хэвээр байна.
+    base,
     plugins: [mongolianTts(), geminiPlugin(env)],
     server: { host: '127.0.0.1' },
   };
