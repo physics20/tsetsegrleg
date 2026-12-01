@@ -85,7 +85,7 @@ export function startFarm(api) {
             return;
           }
           if (btn.dataset.food !== animal.food) {
-            api.miss?.();
+            api.miss?.({ round: 1, label: `${animal.name} хооллох` });
             sfx('nope');
             btn.classList.add('shake');
             setTimeout(() => btn.classList.remove('shake'), 500);
@@ -125,7 +125,7 @@ export function startFarm(api) {
             speak(`Тийм ээ! ${ANIMALS.length} амьтан байна.`);
             setTimeout(() => api.finish({ correct: 2, total: 2 }), 1600);
           } else {
-            api.miss?.();
+            api.miss?.({ round: 2, label: 'Амьтдыг тоолох' });
             sfx('nope');
             btn.classList.add('shake');
             setTimeout(() => btn.classList.remove('shake'), 500);

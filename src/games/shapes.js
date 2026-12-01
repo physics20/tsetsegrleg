@@ -134,7 +134,7 @@ export function startShapes(api) {
     if (target && target.dataset.drop === shape.id) {
       place(piece, target, shape);
     } else if (target) {
-      api.miss?.();
+      api.miss?.({ round: placed + 1, label: `${shape.name} хэлбэр` });
       sfx('nope');
       feedback('Энэ нүх өөр хэлбэрийнх байна. Дахин хараарай.', 'bad');
       speak('Энэ нүх өөр хэлбэрийнх байна.');
@@ -160,7 +160,7 @@ export function startShapes(api) {
         place(piece, hole, shape);
         selected = null;
       } else {
-        api.miss?.();
+        api.miss?.({ round: placed + 1, label: `${shape.name} хэлбэр` });
         sfx('nope');
         feedback('Энэ нүх өөр хэлбэрийнх байна. Дахин хараарай.', 'bad');
         speak('Энэ нүх өөр хэлбэрийнх байна. Дахин хараарай.');

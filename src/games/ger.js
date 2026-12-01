@@ -175,11 +175,11 @@ export function startGer(api) {
           setTimeout(() => api.finish({ correct: PARTS.length, total: PARTS.length }), 1800);
         }
       } else {
-        api.miss?.();
+        const need = PARTS.find((p) => p.step === step);
+        api.miss?.({ round: step, label: need ? `${need.name} хэсэг` : 'Гэр босгох' });
         sfx('nope');
         btn.classList.add('shake');
         setTimeout(() => btn.classList.remove('shake'), 500);
-        const need = PARTS.find((p) => p.step === step);
         feedback(need.msg, 'bad');
         speak(need.msg);
       }
